@@ -1,22 +1,44 @@
 ---
 
 name: closing-a-node
-description: Verify a finished node with affected tests, lint/typecheck, a fresh Nosta code review, fix commits, and a clean branch push.
+description: Close an implementation milestone cleanly: run timed tests and linters, run fresh code/test/final reviews, sync with base, push, and update the bound Flow.
 ---
 
-# Closing a node
+# Closing a milestone
 
-## When to use
+## Covers
 
-- Wrapping up a completed node before moving to the next node or shipping the flow.
+- Running targeted and full verification gates with measured wall-clock durations before push.
+- Running fresh, independent code, test, and final reviews and fixing blocking findings.
+- Syncing with `origin/<base>`, pushing the branch, and updating the bound Nosta Flow's Diff and Ship tabs.
 
-## Workflow
+## Actions
 
-1. Run the repository's lint, format check, and typecheck commands from `AGENTS.md`.
-2. Run the affected test suite for the files changed in this node. Confirm any new regression test fails on the base commit and passes on `HEAD`.
-3. Never review code you wrote in the same session. Run a fresh code review on the changed files using `start_flow` (with `paths`) and `get_flow` (or a fresh read-only reviewer subagent) following `reviewing-code-quality`.
-4. Fix every valid finding as a focused `fix(<scope>): ...` commit on the branch, and search the rest of the node diff for the same class of defect. Re-run lint, typecheck, and affected tests after fixes.
-5. Sync the node's gates, review verdict/findings, and diff summary to the bound flow via `sync_flow` (`checks`, `review`, `diff: true`) or `nosta flow sync` so the Flow page's **Ship** subtabs stay current.
-6. If the base branch has advanced, fetch and merge `origin/<base>` cleanly (`git fetch origin && git merge --no-ff origin/<base>`), resolve any conflicts, and re-verify lint/typecheck.
-7. Push the branch (`git push -u origin HEAD`). Do not open a ready PR or merge without the owner's explicit word.
-8. Summarize in one concise block: branch name, diff size, checks run, review result, and any remaining uncommitted files.
+0. Read any project-specific extension (`.nosta/skill-steps/closing-a-node.md`) first.
+1. Run the affected test suite and repo lint/typecheck gates via `nosta time -- <cmd>` so wall-clock timings are recorded.
+2. Run any configured eval cases for prompt/agent changes (`running-evals`).
+3. Run fresh, read-only code review (`nosta run review` or a clean read-only reviewer session) and test audit (`reviewing-new-tests`) on the branch diff. Fix in-scope findings as clean commits and re-run gates.
+4. Sync with the latest base branch (`git fetch origin <base>` and merge `origin/<base>` if behind), verify there are no signature regressions or conflicts, and re-run required verification gates at the new `HEAD`.
+5. Push the branch (`git push origin HEAD`).
+6. Run a final independent review on the pushed branch until zero blocking (`P1`/`P2`) findings remain (keep review passes bounded; declining a blocking finding requires explicit owner confirmation and a concrete technical rationale).
+7. Sync the cumulative diff and check results to the bound Nosta Flow (`nosta flow sync --json '<json>'`) and publish updated Ship subtabs (`proof`, `rollout`, `code-health`, `verdict`) via `nosta artifact guide` + `nosta artifact publish --json '<json>'`.
+8. Proceed to `shipping-a-flow` when ready for ship approval.
+
+## Tools
+
+| Tool                                                                         | Responsible for                                                             |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `nosta time [--log <path>] [--category <name>] -- <cmd>`                     | Running tests, lint, and typecheck gates with recorded wall-clock durations |
+| `nosta run review`                                                           | Running a fresh-context code review flow on the branch diff                 |
+| `nosta flow sync --json '<json>'` / `nosta artifact publish --json '<json>'` | Syncing cumulative diffs, check timings, and Ship subtabs to the bound Flow |
+
+## References
+
+Project installs place standards under `.nosta/standards/<name>.md`; global installs place them under `~/.nosta/standards/<name>.md`.
+
+| Document                                 | Holds                                                  |
+| ---------------------------------------- | ------------------------------------------------------ |
+| `.nosta/standards/build-and-refactor.md` | Worktree hygiene, merge sync, and incremental delivery |
+| `.nosta/standards/code-review.md`        | Fresh review protocol, severities, and finding triage  |
+| `.nosta/standards/testing.md`            | Behaviour-first test verification                      |
+| `.nosta/standards/evidence.md`           | Diff and Ship subtab evidence standards                |

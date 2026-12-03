@@ -1,0 +1,4 @@
+name: cleanup
+version: 1
+workspace: default
+extends: cleanup

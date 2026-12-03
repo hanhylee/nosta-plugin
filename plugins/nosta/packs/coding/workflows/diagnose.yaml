@@ -1,0 +1,18 @@
+name: diagnose
+version: 1
+workspace: default
+description: Reproduce a defect, isolate its root cause at the owner, and verify the fix with sibling caller checks.
+evidence:
+  required: true
+  artifacts:
+    - diagnosis
+steps:
+  - id: reproduce
+    kind: agent
+    prompt: Reproduce the failing input and record the exact trace before making edits.
+  - id: fix_root_cause
+    kind: agent
+    prompt: Fix the defect at its owning invariant and audit sibling callers.
+  - id: verify_fix
+    kind: agent
+    prompt: Re-run the failing reproduction and affected test suite to confirm green.

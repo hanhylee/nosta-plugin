@@ -1,17 +1,17 @@
 ---
 
 name: author-flow
-description: Turn a repeatable task into a validated, verb-named Nosta YAML workflow under .nosta/workflows/ with explicit primitives, local guards, and mandatory evidence.
+description: Turn a repeatable task into a validated, verb-named Nosta YAML workflow under .nosta/flows/ with explicit primitives, local guards, and mandatory evidence.
 ---
 
 # Authoring a Nosta Flow
 
-Use this skill when a user wants to capture a repeatable task as a durable Nosta YAML workflow in `.nosta/workflows/<verb>.yaml`.
+Use this skill when a user wants to capture a repeatable task as a durable Nosta YAML workflow in `.nosta/flows/<verb>.yaml`.
 
 ## Naming & Placement
 
 - Name every flow with a leading lowercase verb (`explore`, `align`, `spec`, `debug`, `implement`, `review`, `ship`, `land_pr`) — no redundant `nosta` prefixes.
-- Save repo workflows to `.nosta/workflows/<name>.yaml`. Repo files override any opt-in starter pack template of the same name.
+- Save repo workflows to `.nosta/flows/<name>.yaml`. Repo files override any opt-in starter pack template of the same name.
 
 ## Authoring Loop
 
@@ -24,4 +24,4 @@ Use this skill when a user wants to capture a repeatable task as a durable Nosta
 3. **Declare local guards (optional):**
    - Put `guards: { approvalNodes, allowBeforeApproval, gateBeforeApproval, prGateAfter }` directly in the YAML — never create a separate `.nosta/workflow.json`.
 4. **Validate before starting:**
-   - Always call `validate_flow` with `{ path: ".nosta/workflows/<name>.yaml", repoRoot }` and fix every error (missing skill/reference paths, missing secrets, invalid verb name, missing evidence) before calling `start_flow`.
+   - Always run `nosta flow validate --json '{"path":".nosta/flows/<name>.yaml","repoRoot":"<dir>"}'` (or Remote MCP `validate_flow_yaml` for inline YAML) and fix every error (missing skill/reference paths, missing secrets, invalid verb name, missing evidence) before running `nosta flow start`.

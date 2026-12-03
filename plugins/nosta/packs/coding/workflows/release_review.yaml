@@ -1,0 +1,20 @@
+name: release_review
+version: 1
+workspace: default
+description: Gather primary ship evidence matrices, verify rollout readiness, and pause for release approval.
+evidence:
+  required: true
+  artifacts:
+    - proof
+    - rollout
+    - code-health
+guards:
+  approvalNodes:
+    - approve_release
+steps:
+  - id: collect_evidence
+    kind: agent
+    prompt: Capture fresh non-baseline evidence matrices and rollout checks at HEAD.
+  - id: approve_release
+    kind: wait
+    signal: release_approved

@@ -1,47 +1,67 @@
 ---
 
 name: speccing-a-ticket
-description: Ground a ticket or feature idea in code, align on scope and decisions one at a time, and write a Nosta-ready flow spec before writing code.
+description: Design before code: ground in the codebase, align on problem and trade-offs, write a clear spec, run spec review, and confirm approval before building.
 ---
 
 # Speccing a ticket
 
-## When to use
+## Covers
 
-- Before writing feature or bug-fix code for a ticket, architecture change, or UI change.
-- When turning a problem statement into a spec with a `### Machine flow` for `start_flow`.
+- Designing a non-trivial feature, architecture change, or multi-part bug fix before writing production code.
+- Grounding every design claim in actual repository code, callers, and measurements.
+- Aligning with the owner on scope, trade-offs, and optional UI prototypes before locking a spec.
+- Running an independent spec review and confirming approval before implementation.
 
-## Workflow
+## Actions
 
-### 1. Ground in code first
+### 1. Ground in code and bind the Flow
 
-1. Write no production code, scaffold, or implementation before explicit owner approval ("Go") on the spec.
-2. Read the repository's `AGENTS.md` (or contributing guide) and existing architecture docs first.
-3. Read the ticket and the real call sites, types, and pathways in the codebase. Prove every claim from code, logs, or a local run — never ask the owner a question the codebase can answer.
-4. Search for existing utilities, endpoints, or libraries in the repo that already solve part of the problem before proposing new abstractions.
-5. For bug fixes (or any ticket with reported faults), run a pre-alignment verification spike before writing alignment or planning a long-term solution:
-   - Form an explicit hypothesis for whether each reported bug is actually real and what causes it.
-   - Design and run an experiment / reproduction spike against the real code path, runtime, or stack to test that hypothesis.
-   - Prove with observed output whether the bug is real, then identify the observed root cause and targeted fix before moving into alignment or designing an end state.
+0. Read the repo's `AGENTS.md` and any project-specific extension (`.nosta/skill-steps/speccing-a-ticket.md`) first.
+1. Start or bind a Nosta Flow early (`nosta flow start --json '<json>'`, or bind on first `nosta artifact publish --json '<json>'` with `slot: "alignment"`).
+2. Read the ticket and inspect actual code paths, call sites, entry points, and existing utilities. Treat ticket file/symbol hints as leads to verify against current code.
+3. For bug fixes, confirm the root cause with a reproduction before designing the fix (see `diagnosing-bugs` and `.nosta/standards/diagnosis.md`).
+4. Search the repository and installed dependencies for existing mechanisms that already solve part of the problem.
+5. Check every affected entry point (UI, API, CLI, workers, hooks) and any relevant telemetry or usage data when available.
 
-### 2. Align on scope and decisions
+### 2. Align on problem, scope, and open decisions
 
-1. Summarize the problem (with observed evidence), the full scope of affected components, and any new domain names.
-2. Confirm the problem picture with the owner before debating solutions.
-3. Settle open design decisions one at a time with 2–3 lettered options and concrete trade-offs. Never defer an open decision to implementation.
-4. Spike unknowns in a throwaway git worktree before proposing an option that depends on unverified behavior.
+6. Draft a concise alignment document covering the problem (with observed evidence), current vs. proposed behaviour (using diagrams where helpful), existing code reused, and open questions requiring human judgment.
+7. Publish the alignment page to the Flow (`nosta artifact guide` → `nosta artifact publish --json '<json>'` with `slot: "alignment"`, `style: "nosta-editorial"`, `guideRead: true`, plus `nosta flow sync --json '<json>'`).
+8. Resolve open product, UX, or architectural trade-offs with balanced options and clear trade-offs. Prove technical unknowns with quick throwaway spikes rather than guessing.
+9. For major user-facing UI changes, consider building a quick interactive prototype or preview so layout, states, and edge interactions are agreed before production code.
+10. Whenever an agreed decision changes, update the alignment/spec source and re-sync the affected Flow tabs immediately.
 
-### 3. Shape the flow and write the spec
+### 3. Write and review the spec
 
-1. Cut the work into small, independent nodes:
-   - Each node delivers one complete behavior with its own tests and non-test verification.
-   - Target <=100 added lines of code per node (200 max); never split a node into "code" vs "tests".
-   - Keep a flow to at most 3 nodes; split larger work into sequential tickets/flows.
-2. Write the spec with:
-   - `## Problem`: concrete defects and evidence.
-   - `## Design`: end state, file tree (new/modified/deleted), class/interface shapes, and sequence flow.
-   - `## Proof`: boundary/behavior tests and real non-test verification steps.
-   - `### Machine flow`: valid JSON naming the target repo, base branch, run config (`mergeApproval: "human"` by default), and each node's behavior, files, blockers, and proof.
-3. Leave no `TBD`, `TODO`, or vague requirements.
-4. When working on a bound local flow, publish alignment/decision HTML with `slot: "alignment"` and spec HTML with `slot: "spec"` via `publish_artifact` (which auto-syncs into the bound Flow object) or `sync_flow` so the Flow page's **Alignment** and **Spec** tabs populate before asking for Go.
-5. Present the spec to the owner and wait for an explicit Go before creating branches or running `start_flow`.
+11. Write a concise, self-contained spec covering:
+    - **Problem** and **Goal / End State**
+    - **Design / Diagrams** (architecture, sequence, state machine, or data/API contracts as relevant)
+    - **Files & Migrations** (expected file changes plus any schema/data migrations and rollback notes)
+    - **Callers & Reuse** (all affected callers and existing repo/library code reused)
+    - **Verification Plan** (behaviour tests, E2E journeys, evals, or live checks covering happy and failure paths)
+    - **Breakdown** (ordered incremental PRs/milestones if the work is large; isolate preparatory refactors when touching overgrown files)
+12. Eliminate unresolved TBDs affecting contracts, schema, or UX before requesting approval.
+13. For non-trivial specs, run a fresh read-only spec review against the repo's base code (and optionally a scope/cut review via `reviewing-a-graph-for-cuts` to check for overbuilding or cleaner slice boundaries). Address blocking findings until the spec is clean.
+14. Publish the spec to the Flow (`nosta artifact publish --json '<json>'` with `slot: "spec"` and `nosta flow sync --json '<json>'`).
+15. Share the Flow link, a concise summary of the design and review outcome, and ask for explicit approval (`Go`) before starting implementation.
+
+## Tools
+
+| Tool                                                                   | Responsible for                                                                  |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `nosta flow start --json '<json>'` / `nosta flow sync --json '<json>'` | Binding and syncing the ticket Flow across alignment and spec stages             |
+| `nosta artifact guide` / `nosta artifact publish --json '<json>'`      | Publishing Nosta-styled `alignment` and `spec` artifacts with Mermaid validation |
+| `nosta run spec` / `nosta run review`                                  | Executing bundled spec and fresh-context review workflows                        |
+
+## References
+
+Project installs place standards under `.nosta/standards/<name>.md`; global installs place them under `~/.nosta/standards/<name>.md`.
+
+| Document                                   | Holds                                                                         |
+| ------------------------------------------ | ----------------------------------------------------------------------------- |
+| `.nosta/standards/spec-and-design.md`      | Grounding, alignment, spec structure, review checklist, and query tool design |
+| `.nosta/standards/writing-and-diagrams.md` | Clear technical writing, Mermaid diagrams, and tabbed artifact delivery       |
+| `.nosta/standards/testing.md`              | Behaviour-first test planning                                                 |
+| `.nosta/standards/diagnosis.md`            | Root-cause reproduction before designing bug fixes                            |
+| `.nosta/standards/e2e-architecture.md`     | Optional monorepo E2E architecture pattern                                    |

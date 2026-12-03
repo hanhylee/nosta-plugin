@@ -1,39 +1,64 @@
 ---
 
 name: shipping-a-flow
-description: Prepare a finished flow for human ship approval — simulate branch stack clashes, assemble full diff and evidence, open ready PRs on explicit ship, and handle owner walkthroughs.
+description: Prepare a finished branch for ship approval: capture primary proof, simulate parallel branch merges, sync Flow Diff and Ship subtabs, and open ready PRs on approval.
 ---
 
 # Shipping a flow
 
-## When to use
+## Covers
 
-- All nodes of a flow are closed and ready for owner review and PR creation.
-- Planning merge order across two or more parallel branches from the same base.
-- Walking through a branch diff with the owner and applying requested edits.
+- Preparing complete Diff and Ship subtabs (`proof`, `rollout`, `code-health`, `verdict`) before asking for ship approval.
+- Verifying merge evidence, risk classification, and branch-stack mergeability (`git merge-tree`).
+- Opening ready PRs on explicit ship approval and handing off to `landing-the-pr`.
 
-## Workflow
+## Actions
 
-### 1. Check parallel branch order (when shipping multiple branches)
+### 1. Assemble proof and sync the Flow
 
-1. Never claim parallel branches can merge in "any order" without simulating them.
-2. Simulate each pair against the base with `git merge-tree --write-tree <tipA> <tipB>` (zero working-tree mutations).
-3. For any conflict, list the clashing files, put the foundational branch underneath, and order the branch with the smallest conflict surface last.
+0. Read any project-specific extension (`.nosta/skill-steps/shipping-a-flow.md`) first.
+1. Run any final end-state checks or evals at the pushed `HEAD`.
+2. Capture primary proof matched to blast radius (`evidence-review`):
+   - Run `nosta proof capture` / `nosta proof capture-schema` / `nosta proof capture-bench` for command, schema, or latency proofs.
+   - For UI changes, capture before/after screenshots or a short recording using Playwright or browser tools, and attach PNG/WebP pairs via `nosta proof capture-visual --phase <before|after> --key <key> --file <path> --viewport <WxH>`.
+3. Draft or update the PR description (`writing-pr-descriptions`) and verify blast-radius proof coverage (`evidence-review`).
+4. Classify diff risk (`nosta classify-risk --repo <worktree> --base origin/<base> --gate ship`) and run any required repo review flow (`nosta run review` or repo-configured workflow in `.nosta/risk-zones.yaml`).
+5. Sync the cumulative branch diff, timed check durations, and review state to the bound Flow (`nosta flow sync --json '<json>'`) and publish the Ship subtabs (`proof`, `rollout`, `code-health`, `verdict`) via `nosta artifact guide` + `nosta artifact publish --json '<json>'`.
 
-### 2. Prepare the ship summary
+### 2. Request ship approval and open ready PRs
 
-1. Verify every node is closed, tests/lint/typecheck pass on the tip, and no high-severity review findings remain open.
-2. Draft the PR title and body using `writing-pr-descriptions`, including real non-test evidence (command output, trace, or screenshot) and any schema/data changes.
-3. Sync final ship artifacts to the bound flow via `sync_flow` (`checks`, `review`, `diff: true`, `ticketBody`, and `ship: { risk, deployOrder, notes }`) and `publish_artifact` into the nested **Ship** subtab slots (`slot: "verdict"`, `slot: "proof"`, `slot: "code-health"`, `slot: "risks"`) so the **Overview** (ticket body), **Diff**, and **Ship** tabs populate progressively on the Flow page with `sha256`-deduped blob uploads. Open the ship-ready chat reply with the clickable flow page link (`flowUrl` returned by `sync_flow` / `get_flow`) and, when a local film exists for the ship gate, embed it directly in chat (`![film](/abs/path/to/film.mp4)`). Follow with the full diff summary, PR draft, and evidence, then stop and wait for an explicit "ship" before opening ready pull requests.
-4. After opening the PR on explicit ship, call `sync_flow` with `pr: { url, number, base }` so the PR link attaches to the Flow record.
+6. Confirm independent code review has zero blocking (`P1`/`P2`) findings at the pushed `HEAD`, and that `behindBy === 0` against `origin/<base>`.
+7. Present the ship request opening with the clickable Flow URL (`flowUrl`), any data/migration changes, timed gate durations, and any post-deploy-only checks. Wait for explicit approval before opening a ready PR or merging (especially for `critical`/`hitl` risk tiers).
+8. On explicit approval:
+   - Open the ready PR (`gh pr create --base <base> --title "<title>" --body-file <path>`, or `gh pr ready` for an existing draft).
+   - Attach the opened PR to the bound Flow via `nosta flow sync --json '<json>'`.
+   - Hand off to `landing-the-pr` to monitor CI, address review comments, merge, and tear down.
 
-### 3. Open ready PRs on explicit ship
+### 3. Simulating parallel branch stacks
 
-1. Only after the owner says "ship", open the pull request(s) as ready (`gh pr create` or `gh pr ready`).
-2. Monitor the PR's CI checks and hand off to `landing-the-pr` for review triage and merge.
+When coordinating multiple active branches targeting the same base:
 
-### 4. Walking through code with the owner
+1. Run `git merge-tree --write-tree --name-only --no-messages <tipA> <tipB>` across every pair of candidate tips without mutating any worktree.
+2. Classify each pair as `clean`, `stacked` (`git merge-base --is-ancestor`), or `CLASH` (with conflicting files).
+3. Order merges so foundational branches land first and clashing branches merge/rebase up cleanly before review.
 
-1. When the owner is reading the diff and asking questions, edit and explain only — do not launch unasked reviews, broad test suites, or refactors.
-2. Answer questions directly from the code (file and function) and apply requested edits in the same turn as commits at the tip of the branch.
-3. Mention any separate defect you notice in one line without fixing it unasked.
+## Tools
+
+| Tool                                                                                  | Responsible for                                                                                             |
+| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `nosta flow sync --json '<json>'` / `nosta artifact guide` / `nosta artifact publish` | Syncing cumulative diffs, PR links, checks, and Ship subtabs (`proof`, `rollout`, `code-health`, `verdict`) |
+| `nosta proof capture` / `capture-visual` / `capture-schema` / `capture-bench`         | Capturing primary non-baseline ship proofs at current `HEAD`                                                |
+| `nosta classify-risk` / `nosta run review`                                            | Classifying diff risk tier and running fresh-context review flows                                           |
+| `nosta time -- <cmd>`                                                                 | Recording wall-clock gate durations for Ship proof                                                          |
+| `gh pr create` / `gh pr ready` / `git merge-tree --write-tree`                        | Opening ready PRs on approval and simulating branch clashes safely                                          |
+
+## References
+
+Project installs place standards under `.nosta/standards/<name>.md`; global installs place them under `~/.nosta/standards/<name>.md`.
+
+| Document                                 | Holds                                                                   |
+| ---------------------------------------- | ----------------------------------------------------------------------- |
+| `.nosta/standards/evidence.md`           | Primary proof matrices, Ship subtabs, and ship readiness dimensions     |
+| `.nosta/standards/pr-and-landing.md`     | PR body structure, merge preconditions, and PR landing handoff          |
+| `.nosta/standards/build-and-refactor.md` | Worktree hygiene and pairwise `git merge-tree` simulation               |
+| `.nosta/standards/council-and-flows.md`  | Risk-tiered shipping (`leaf`, `medium`, `critical`) and Flow guidelines |

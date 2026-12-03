@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "name": "nosta",
   "displayName": "Nosta",
-  "version": "0.6.0",
-  "description": "Nosta MCP tools, prompts, engineering workflow skills, and merge-gate approval guardrails.",
+  "version": "0.7.2",
+  "description": "Nosta Remote MCP integration, workflow skills, and opt-in user-approved guardrails.",
   "compat": {
     "manifestDir": ".muse-plugin"
   },
@@ -28,26 +28,27 @@
         "id": "build-artifact",
         "path": "skills/build-artifact/SKILL.md",
         "enabledDefault": true
-      }
-    ],
-    "hooks": [
+      },
       {
-        "id": "approve-guard",
-        "event": "PreToolUse",
-        "command": [
-          "bash",
-          "hooks/muse-approve-guard.sh"
-        ]
+        "id": "create-hooks",
+        "path": "skills/create-hooks/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "create-risk-zones",
+        "path": "skills/create-risk-zones/SKILL.md",
+        "enabledDefault": true
       }
     ],
+    "hooks": [],
     "mcpServers": [
       {
         "id": "nosta",
-        "transport": "stdio",
-        "command": [
-          "node",
-          "dist/server.mjs"
-        ]
+        "transport": "http",
+        "url": "https://app.nosta.dev/mcp",
+        "headers": {
+          "Authorization": "Bearer ${NOSTA_PLUGIN_TOKEN}"
+        }
       }
     ]
   }

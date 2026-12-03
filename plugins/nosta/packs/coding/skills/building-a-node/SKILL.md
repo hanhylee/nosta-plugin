@@ -1,40 +1,62 @@
 ---
 
 name: building-a-node
-description: Build one approved spec node in an isolated git worktree using skeleton-first commits, small behavior-scoped diffs, and behavior tests.
+description: Implement an approved change incrementally in an isolated git worktree with tests, reuse checks, and base drift verification.
 ---
 
-# Building a node
+# Building incrementally in a worktree
 
-## When to use
+## Covers
 
-- Implementing a node from an approved spec.
-- Setting up a clean worktree, writing contract/skeleton commits, or splitting a node that exceeds size limits.
+- Setting up an isolated git worktree from fresh `origin/<base>` without editing protected branches.
+- Implementing an approved spec or scoped milestone cleanly with tests alongside code.
+- Reusing existing repo utilities, keeping diffs focused, and staying synced with base changes.
 
-## Workflow
+## Actions
 
-### 1. Prepare an isolated worktree
+### 1. Start from a clean worktree
 
-1. Never edit on the base branch. Fetch the latest base (`git fetch origin`) and create a dedicated worktree (`git worktree add <worktree-path> -b <branch> origin/<base>`).
-2. Install dependencies and run the repo's typecheck and relevant baseline tests. Report any pre-existing base failures before making edits.
-3. Never reuse or wipe a worktree you did not create.
+0. Read the repo's `AGENTS.md`, `CODING_STANDARDS.md`, and any project-specific extension (`.nosta/skill-steps/building-a-node.md`).
+1. Never edit or commit directly on protected branches (`main`, `master`, `staging`). Fetch the latest base and create a dedicated worktree:
 
-### 2. Build skeleton first
+   ```bash
+   git fetch origin <base>
+   git worktree add ../<repo>-worktrees/<branch> -b <branch> origin/<base>
+   ```
+2. Install dependencies and configure local untracked environment files using the repo's setup script (never copy raw secrets into tracked files or chat).
+3. Run baseline typecheck and targeted tests (`nosta time -- <cmd>`) so any pre-existing base failures are known up front.
+4. Bind the worktree to its Nosta Flow if not already bound (`nosta flow start --json '<json>'`).
 
-1. Create the new files, public signatures, types, routes, and failing behavior tests named by the node spec first, leaving implementation bodies minimal.
-2. Commit the skeleton cleanly (`contract(<scope>): skeleton`) so the interface shape is clear before filling bodies.
-3. Search the repo for existing helpers before writing new utilities; prefer additive changes in new files/functions over editing unrelated code.
+### 2. Implement cleanly with tests
 
-### 3. Implement and test
+5. Before creating new helpers or files, search the codebase and installed dependencies for existing utilities or components to reuse.
+6. Write tests alongside the implementation. For bug fixes, write a failing test reproducing the reported fault first and watch it fail inside the broken mechanism before applying the fix.
+7. Keep changes additive and tightly scoped to the approved design. Avoid drive-by refactors, unrequested options, or weakening tests to reach green.
+8. Follow the repository's lint and formatting rules. If a change grows large or crosses multiple independent behaviours, run a fresh read-only scope/split review (`reviewing-a-graph-for-cuts`) to trim or split cleanly.
+9. Commit logical milestones by explicit file path once touched tests and repo linters (`nosta time -- <lint-cmd>`) are green.
+10. If new facts during implementation invalidate an agreed design decision or contract, pause, update the spec/Flow tabs (`nosta artifact publish` + `nosta flow sync`), and confirm with the owner before proceeding.
 
-1. Write each test beside its behavior and verify it fails before the fix/implementation makes it pass.
-2. Test observable behavior at the boundary (route, tool call, CLI, or UI flow) using existing fixtures — never weaken assertions to reach green.
-3. Keep each node at <=100 added lines of code (200 cap, excluding docs/generated files/deletions). Check size with `git diff --stat origin/<base>...HEAD`.
-4. Commit logical checkpoints by explicit file path only after touched tests, lint, and typecheck pass.
-5. Stop and return to `speccing-a-ticket` if the owner introduces a new requirement or architectural change mid-build.
+### 3. Stay synced with base
 
-### 4. Split if a node grows past the cap
+11. When `origin/<base>` advances during work: fetch and merge `origin/<base>`, inspect changed signatures or callers (`git diff <old-base>..<new-base>`), fix any drift, and re-run verification gates.
+12. Hand off to `closing-a-node` when implementation is complete.
 
-1. Cut unnecessary complexity first before splitting.
-2. Split strictly by independent behavior (one tool, one endpoint, one action) — never into "implementation" and "tests" or a piece that cannot be verified on its own.
-3. Close each completed node with `closing-a-node` before starting the next node.
+## Tools
+
+| Tool                                                         | Responsible for                                                                     |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| `nosta time [--log <path>] [--category <name>] -- <cmd>`     | Running timed lint, typecheck, and test commands with recorded wall-clock durations |
+| `nosta run review`                                           | Optional fresh-context review when a branch grows oversized                         |
+| `nosta flow sync --json '<json>'` / `nosta artifact publish` | Keeping Flow state and spec/alignment tabs synced when decisions change             |
+| `git worktree` / `git fetch`                                 | Isolating feature branches from fresh `origin/<base>`                               |
+
+## References
+
+Project installs place standards under `.nosta/standards/<name>.md`; global installs place them under `~/.nosta/standards/<name>.md`.
+
+| Document                                 | Holds                                                                 |
+| ---------------------------------------- | --------------------------------------------------------------------- |
+| `.nosta/standards/build-and-refactor.md` | Incremental delivery, code shape, secrets hygiene, and worktree setup |
+| `.nosta/standards/testing.md`            | Behaviour-first tests and avoiding false-green test patterns          |
+| `.nosta/standards/e2e-architecture.md`   | Isolated E2E testing patterns                                         |
+| `.nosta/standards/spec-and-design.md`    | Spec alignment and scope discipline                                   |

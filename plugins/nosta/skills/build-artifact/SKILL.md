@@ -1,21 +1,68 @@
 ---
 
 name: build-artifact
-description: Build and publish cohesive, Nosta-styled HTML artifacts (specs, architecture diagrams, diagnostics pages, and interactive charts) via guide_artifact and publish_artifact.
+description: Create, update, govern, and author Nosta Living Artifacts (built-in and custom artifact type plugins via Remote MCP `artifacts_*` tools, plus standalone Nosta-styled HTML pages via CLI `nosta artifact guide` and `nosta artifact publish`).
 ---
 
-# Building Nosta Artifacts
+# Building & Using Nosta Artifacts
 
-Use the Nosta MCP artifact builder whenever you produce a standalone spec, RFC, architecture diagram, diagnostics report, or data visualization for a human reviewer.
+Nosta supports two complementary artifact workflows:
 
-## Mandatory Two-Step Loop
+1. **Living Artifacts (`artifacts_*` toolkit over Remote MCP)** — typed, versioned, interactive, and freshness-governed artifacts (`flow_page`, `diff`, `media`, `app`, `openapi_spec`, `seo_article`, or custom artifact type plugins).
+2. **Standalone HTML Flow Pages (CLI `nosta artifact guide` + `nosta artifact publish`)** — quick one-off editorial specs, diagrams, diagnostics reports, and charts styled with Nosta's built-in shell.
 
-1. **Load design modules first:** Call `guide_artifact` with only the modules needed for the page (`spec`, `diagram`, `diagnostics`, `chart`, `interactive`).
-2. **Publish fragments inside Nosta's shell:** Call `publish_artifact` with `guideRead: true`, `slot` (`alignment`, `spec`, `evidence`, `artifact` for the Artifacts drawer only, or a custom tab id from `flow.tabs`), inner HTML/SVG fragments per tab, a style preset, and any required `libs` (`echarts`, `mermaid`, `lucide`, `highlight`). When a Flow is bound (via `flowId` or `~/.nosta/flows/index.json`), `publish_artifact` automatically syncs the artifact into that Flow object under the requested slot.
+---
 
-Never hand-roll `<!doctype html>`, `<html>`, or `<head>` wrappers inside tab fragments — the MCP server injects Nosta's native monochrome warm-neutral tokens, typography (`Inter` + `JetBrains Mono`), theme sync, and tab-hash persistence automatically.
+## 1. Using Living Artifacts (`artifacts_*` Toolkit)
 
-## Pick the Right Style Preset
+Always inspect the Artifact Type's manifest and `SKILL.md` before writing an instance:
+
+1. **Discover available types:** Call `artifacts_list_types` to see built-in types (`flow_page`, `diff`, `media`, `app`, `openapi_spec`, `seo_article`) and any scope-registered or workspace-bundled custom types.
+2. **Load the type's rules:** Call `artifacts_describe_type({ key })` and follow its `manifest.skillMarkdown`, `contentMode`, `states`, `capabilities`, and `dataSchema`.
+3. **Create an instance (revision 1):** Call `artifacts_create` with `typeKey`, `title`, optional `collection`/`slug`/`status`, and the content matching the type's `contentMode`:
+   - `standalone` (`app`, `flow_page`): supply `html` or `files` (e.g. `index.html` + relative JS/CSS assets).
+   - `overlay` (`openapi_spec`, custom viewer plugins): write ONLY instance files under `project/` (e.g. `project/openapi.json`) — the viewer overlays `project/` onto the type's read-only bundle.
+   - `record` (`seo_article`, structured collections): supply structured `data` (stored in the bound collection/BYO D1 + R2) and follow declared `states` transitions (e.g. `draft -> in_review -> published -> archived`).
+   - `binary` (`diff`, `media`): binary deliverables attached via `files` or media/diff upload endpoints.
+4. **Update with immutable revisions & optimistic concurrency:** Call `artifacts_update({ id, ifMatch, files, deleteFiles, data, status, sourceHash, summary })` to append revision `vN+1`. Inspect history with `artifacts_revisions` and restore prior revisions with `artifacts_rollback`.
+5. **Publish, share, and render:**
+   - Call `artifacts_publish` to promote a revision (or upsert a ticket-bound `flow_page` deliverable in one step).
+   - Call `artifacts_create_frame` for a signed in-app iframe URL, or `artifacts_create_share({ artifactId, mode: "live" | "snapshot", access: "public_read" | "public_db" | "org_member" })` for external sharing (`artifacts_revoke_shares` to revoke).
+   - Read overlay-resolved files with `artifacts_read_file` and execute ACL-checked reactive state operations with `artifacts_db_op` (`get`, `list`, `set`, `patch`, `delete`).
+6. **Settings, freshness, and linked tasks:**
+   - Configure freshness (`manual`, `ttl_days`, `source_hash`, `check_task`), `onStale` policy (`flag_only`, `inbox_ask`, `run_refresh_task`), `approval`, and `allowedToolkits` via `artifacts_configure`.
+   - Evaluate drift via `artifacts_check_staleness({ id, observedSourceHash, applyPolicy: true })`, which marks the artifact stale, reports `flagged` for `flag_only`, and creates an inbox ask when `onStale: "inbox_ask"` (`onStale: "run_refresh_task"` is accepted by the settings schema and flags drift in Wave 1 without automatically starting a refresh workflow yet).
+   - Link schedules or workflow definitions via `artifacts_link_task` (`mode: "update_existing" | "create_new"`, `strategy: "new_revision" | "draft_proposal"`), inspect with `artifacts_list_tasks`, remove with `artifacts_unlink_task`.
+   - Manage interactive checklist state with `artifacts_get_checks` / `artifacts_write_checks`.
+
+---
+
+## 2. Authoring Custom Artifact Type Plugins
+
+You can define reusable custom Living Artifact types in two ways (both use `schemaVersion: 1` and `contract: "0.2.47"`):
+
+### Option A: Workspace-Owned Type in `.nosta/artifacts/` (Git-Backed)
+
+Commit a manifest file and companion folder under `.nosta/artifacts/` in your repository so workspace bundle sync automatically registers and updates the type:
+
+- `.nosta/artifacts/<key>.artifact.json` — valid `ArtifactTypeManifest` (`schemaVersion: 1`, `key`, `title`, `description`, `contract: "0.2.47"`, `contentMode`, `capabilities`, `states`, `defaultSettings`, optional `dataSchema`, `icon`, `tint`).
+- `.nosta/artifacts/<key>/SKILL.md` — authoring guide loaded into `manifest.skillMarkdown` whenever an agent calls `artifacts_describe_type({ key })`.
+- `.nosta/artifacts/<key>/*` — optional read-only viewer bundle files (e.g. `index.html`, `app.js`, `styles.css`) for `overlay` types. Inside the sandboxed Frame, the viewer uses `window.nosta.*` (`artifact`, `db`, `files`, `assets`, `toolkits`, `permissions`, `downloads`, `user`, `sample`) and never embeds secrets in client code.
+
+### Option B: Register Directly via MCP (`artifacts_register_type`)
+
+Call `artifacts_register_type({ manifest, bundleFiles })` to register or update a scope-owned custom type immediately (org admins can remove custom types via `artifacts_delete_type`). Whenever a type's `capabilities` or `manifestHash` changes, interactive capability grants (`artifacts_grant_permissions` / `artifacts_revoke_permissions`) re-bind to the new revision and `manifestHash`.
+
+---
+
+## 3. Standalone HTML Pages (`nosta artifact guide` + `nosta artifact publish`)
+
+For standalone Flow deliverables (alignment docs, specs, architecture diagrams, diagnostics reports, charts) without a custom type bundle:
+
+1. **Load design modules first:** Run `nosta artifact guide --json '{"modules":["spec"]}'` with only the modules needed (`spec`, `diagram`, `diagnostics`, `chart`, `interactive`).
+2. **Publish fragments inside Nosta's shell:** Run `nosta artifact publish --json '{...}'` with `guideRead: true`, `slot` (`alignment`, `spec`, `evidence`, `artifact`, or a custom tab id from `flow.tabs`), inner HTML/SVG fragments per tab, a style preset, and required `libs` (`echarts`, `mermaid`, `lucide`, `highlight`).
+
+Never hand-roll `<!doctype html>`, `<html>`, or `<head>` wrappers inside tab fragments — the Nosta CLI injects monochrome warm-neutral tokens, typography (`Inter` + `JetBrains Mono`), theme sync, and tab-hash persistence automatically.
 
 | Preset                        | Use for                                                              |
 | ----------------------------- | -------------------------------------------------------------------- |
@@ -23,9 +70,9 @@ Never hand-roll `<!doctype html>`, `<html>`, or `<head>` wrappers inside tab fra
 | `nosta-diagnostic`            | Traces, test runs, perf profiles, incident reports, eval comparisons |
 | `nosta-blueprint`             | System architecture, C4 diagrams, Crow's Foot ERDs, state machines   |
 
-## Craft & Anti-Slop Rules
+### Craft & Anti-Slop Rules
 
 - **Lead with the answer:** Put a one-sentence executive callout (`.callout`) or compact monochrome `.kpi-grid` at the top of the first tab.
 - **Keep surfaces monochrome neutral:** All `.card` and `.kpi` blocks stay neutral (`--surface` + `--line`). Use semantic classes (`.c-sage` pass, `.c-amber` warn, `.c-terracotta` fail) strictly on small status badges, trace borders, and progress bars — never pastel-filled cards or raw hex colors.
-- **Choose the right visual:** Inline SVG (`.svg-diagram`, `viewBox="0 0 680 H"`) for custom diagrams/timelines; Mermaid (`libs: ["mermaid"]`) for C4, ERDs, and state machines (hard ≤ 4 horizontal columns, ≤ 3 participants for `sequenceDiagram`; prefer `TD` — anything wider is rejected at publish time, `LR` auto-stacks to `TD` on mobile, and every diagram gets a zoom/expand toolbar); Apache ECharts (`libs: ["echarts"]`) for trends, distributions, heatmaps, and flame/timeline charts.
+- **Choose the right visual:** Inline SVG (`.svg-diagram`, `viewBox="0 0 680 H"`) for custom diagrams/timelines; Mermaid (`libs: ["mermaid"]`, hard ≤ 4 horizontal columns, ≤ 3 participants for `sequenceDiagram`; prefer `TD`); Apache ECharts (`libs: ["echarts"]`) for trends, distributions, heatmaps, and timelines.
 - **Keep evidence concrete:** Link primary sources, record measured durations in `tabular-nums`, and put newest/summary tabs first.
