@@ -1,3 +1,9 @@
+---
+
+trigger: always_on
+description: Never edit, commit, or push directly on the default branch.
+---
+
 # Never edit, commit, or push directly on the default branch
 
 Never make edits, local commits, non-fast-forward merges (`git merge` without `--ff-only`), `git revert`, `git cherry-pick`, or direct pushes on the repository's configured protected `<base>` branch (e.g. `main`, `master`, or `staging`) in a project repository.

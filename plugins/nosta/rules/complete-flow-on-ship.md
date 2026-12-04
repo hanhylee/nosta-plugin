@@ -1,3 +1,9 @@
+---
+
+trigger: always_on
+description: Complete the bound Nosta Flow when work finishes.
+---
+
 # Complete the bound Nosta Flow when work finishes
 
 Never leave a bound Nosta Flow in `running` after its work ships and closes.

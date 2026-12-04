@@ -49,7 +49,7 @@ claude plugin install nosta@nosta-plugin
 ## What's Included
 
 - **Remote MCP (`https://app.nosta.dev/mcp`)**: toolkit catalog (`toolkits_*`, `flows_*`, `artifacts_*`, `labels_*`, `views_*`, `inbox_*`, `schedules_*`), `wait_for_flow`, and `validate_flow_yaml`.
-- **Local CLI (`nosta`)**: `init`, `flow`, `artifact`, `proof`, `run`, `time`, `doctor`, `sync`, `classify-risk`, and `signal`.
+- **Local CLI (`nosta`)**: `init`, `flow`, `artifact`, `proof`, `run`, `time`, `secret`, `doctor`, `sync`, `classify-risk`, and `signal`.
 - **Core bundled skills**: `author-flow`, `use-flow`, `improve-flow`, `build-artifact`, `create-hooks`, `create-risk-zones` (plus opt-in `--pack coding` starter pack).
 - **Hooks**: zero native hooks shipped; author repo-local or personal harness/git hooks explicitly via `create-hooks`.
 

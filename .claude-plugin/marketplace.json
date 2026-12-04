@@ -9,7 +9,7 @@
     {
       "name": "nosta",
       "description": "Nosta Remote MCP integration, workflow skills, and opt-in user-approved guardrails.",
-      "version": "0.7.2",
+      "version": "0.7.3",
       "author": {
         "name": "hanhylee"
       },

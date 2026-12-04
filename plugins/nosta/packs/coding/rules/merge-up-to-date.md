@@ -1,3 +1,9 @@
+---
+
+trigger: always_on
+description: Require up-to-date, conflict-free branches before merging or deploying.
+---
+
 # Require up-to-date, conflict-free branches before merging or deploying
 
 Never merge a PR that has merge conflicts or sits behind its base branch. Never deploy from a stale default-branch checkout.

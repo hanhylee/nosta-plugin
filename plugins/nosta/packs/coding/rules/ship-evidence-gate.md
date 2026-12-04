@@ -1,3 +1,9 @@
+---
+
+trigger: always_on
+description: Assemble primary ship evidence in Flow Diff and Ship subtabs before asking to ship.
+---
+
 # Assemble clear ship evidence before asking to ship
 
 Populate the bound Nosta Flow's **Diff** and **Ship** subtabs (`proof`, `rollout`, `code-health`, `verdict`) with primary evidence matched to blast radius before requesting ship approval.

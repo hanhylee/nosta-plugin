@@ -1,3 +1,9 @@
+---
+
+trigger: always_on
+description: Classify and ship automated work through risk-zones tiers.
+---
+
 # Risk-gated shipping for automated issues
 
 Use the repository's `.nosta/risk-zones.yaml` classification whenever handling an `auto`-labelled issue or automated shipping workflow.

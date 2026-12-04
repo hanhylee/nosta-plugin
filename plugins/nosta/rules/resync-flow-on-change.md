@@ -1,3 +1,9 @@
+---
+
+trigger: always_on
+description: Resync flow artifacts immediately when a decision or design changes.
+---
+
 # Resync flow artifacts immediately when a decision or design changes
 
 Whenever the owner changes a settled decision or design after publishing alignment or spec artifacts, update the source docs immediately and re-sync the affected Flow tabs before continuing implementation or asking to ship.

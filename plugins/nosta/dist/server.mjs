@@ -53736,14 +53736,14 @@ class List {
     var sentinel = this._sentinel;
     var entry = sentinel._prev;
     if (entry !== sentinel) {
-      unlink(entry);
+      unlink2(entry);
       return entry;
     }
   }
   enqueue(entry) {
     var sentinel = this._sentinel;
     if (entry._prev && entry._next) {
-      unlink(entry);
+      unlink2(entry);
     }
     entry._next = sentinel._next;
     sentinel._next._prev = entry;
@@ -53761,7 +53761,7 @@ class List {
     return "[" + strs.join(", ") + "]";
   }
 }
-function unlink(entry) {
+function unlink2(entry) {
   entry._prev._next = entry._next;
   entry._next._prev = entry._prev;
   delete entry._next;
@@ -158276,6 +158276,7 @@ body[data-style="nosta-blueprint"] { --nosta-max-w: 1160px; }
 .nosta-tab {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 6px;
   border: 0;
   border-bottom: 2px solid transparent;
@@ -165870,7 +165871,63 @@ function applyPatternRules(text, allowNstKeys) {
 }
 var AUTH_PREFIX_RE = new RegExp(`(?:(?:authorization|x-api-key|x-auth-token|api-key|(?:set-)?cookie|${ASSIGNMENT_KEYS})(?:\\\\?["'])?(?:\\s*[:=](?:\\s*\\\\?["'])?|\\s+\\\\?["'])?|bearer|basic|token|apikey)\\s*$`, "i");
 var AUTH_HEADER_PREFIX_RE = new RegExp(`(?:${OPT_QUOTE}authorization${OPT_QUOTE}\\s*[:=]\\s*${OPT_QUOTE}(?:bearer|basic|token|apikey)\\s+|${OPT_QUOTE}(?:authorization|x-api-key|x-auth-token|api-key|${ASSIGNMENT_KEYS})${OPT_QUOTE}\\s*[:=]\\s*${OPT_QUOTE}|${OPT_QUOTE}authorization${OPT_QUOTE}\\s+|(?:bearer|basic|token|apikey)\\s+|${OPT_QUOTE}(?:set-)?cookie${OPT_QUOTE}\\s*:\\s*${OPT_QUOTE}|[?&](?:${QUERY_SECRET_KEYS})=)$`, "i");
+var COOKIE_HEADER_OPEN_RE = /^(?:\\?["'])?(?:set-)?cookie(?:\\?["'])?\s*:\s*(?:\\?["'])?/i;
+function findCookieStreamPrefixStart(window2) {
+  const lower = window2.toLowerCase();
+  for (let idx = lower.lastIndexOf("cookie");idx !== -1; idx = idx > 0 ? lower.lastIndexOf("cookie", idx - 1) : -1) {
+    let start = idx;
+    if (start >= 4 && lower.slice(start - 4, start) === "set-")
+      start -= 4;
+    if (start > 0 && (window2[start - 1] === '"' || window2[start - 1] === "'")) {
+      start -= 1;
+      if (start > 0 && window2[start - 1] === "\\")
+        start -= 1;
+    }
+    if (start > 0 && /[A-Za-z0-9_]/.test(window2[start - 1])) {
+      const isEsc = start >= 2 && window2[start - 2] === "\\" && (window2[start - 1] === "n" || window2[start - 1] === "r" || window2[start - 1] === "t");
+      if (!isEsc)
+        continue;
+    }
+    const open = COOKIE_HEADER_OPEN_RE.exec(window2.slice(start));
+    if (!open)
+      continue;
+    const tail = window2.slice(start + open[0].length);
+    const quoted = open[0].endsWith('"') || open[0].endsWith("'") || open[0].endsWith("\\\"");
+    let ok = true;
+    for (let i = 0;i < tail.length; i += 1) {
+      const ch = tail[i];
+      if (ch === "\r" || ch === `
+` || ch === "'") {
+        ok = false;
+        break;
+      }
+      if (ch === "\\") {
+        if (tail[i + 1] === '"' || i === tail.length - 1) {
+          i += 1;
+          continue;
+        }
+        ok = false;
+        break;
+      }
+      if (ch === '"' && quoted) {
+        ok = false;
+        break;
+      }
+    }
+    if (ok)
+      return start;
+  }
+  return -1;
+}
 var STREAM_QUERY_KEY_RE = new RegExp(`^(?:${QUERY_SECRET_KEYS})(?:=|$)`, "i");
+var MULTI_SEG_PREFIX_RE = /^(?:(?:sk(?:-ant|-proj|-svcacct|-admin|-or(?:-v1)?)?|gl(?:pat|oas|rt)|xai|xox[baprs]|pplx|tvly(?:-dev|-prod)?|fc|key|sq0(?:csp|atp)|pat(?:-(?:na1|eu1))?|PMAK|AGE(?:-SECRET(?:-KEY(?:-1)?)?)?|x(?:-api(?:-key)?|-auth(?:-token)?|-amz(?:-security(?:-token)?)?)?|api(?:-key)?|set-cookie)(?:-[A-Za-z0-9_-]*)?|pypi(?:-AgEI[A-Za-z0-9_-]*)?|(?:nst|boat|cfat|sb_secret|vercel|vc[pk]|fo1)_[A-Za-z0-9_-]*|AIza[0-9A-Za-z_-]*|v1\.0-[0-9a-f-]*|eyJ[A-Za-z0-9_.-]*|[0-9]{8,10}:AA[A-Za-z0-9_-]*)-$|^(?:(?:ops_eyJ|glc_|sntrys_|ATATT3xFfGF0)[A-Za-z0-9+/=_-]*[+/=-]$|(?:SG|hv[sb]|v1)(?:\.$|\.[A-Za-z0-9_-]*[.-]$|\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*-$)|dp\.$|dp\.(?:st|pt|ct|sa|scim|audit)[A-Za-z0-9_.-]*[.-]$|pscale_(?:tkn|pw|oauth)_[A-Za-z0-9_.-]*[.-]$|eyJ[A-Za-z0-9_.-]*\.$|[0-9]{8,10}:$)/i;
+var STREAM_WEBHOOK_HOSTS = [
+  "hooks.slack.com/",
+  "discord.com/api/webhooks/",
+  "discordapp.com/api/webhooks/",
+  "canary.discord.com/api/webhooks/",
+  "ptb.discord.com/api/webhooks/"
+];
 
 // packages/shared/src/utils/scrub.ts
 var DEFAULT_MAX_BUFFER_BYTES = 5 * 1024 * 1024;
@@ -166133,8 +166190,420 @@ var PRESERVED_HEADERS = new Set([
   "x-frame-options",
   "referrer-policy"
 ]);
+var PEM_HEADER_ALLOWED_RE = /^[A-Z0-9 -]*$/;
+function pemEndMarkerFor(text, beginIdx) {
+  const headerWindow = text.slice(beginIdx + 11, beginIdx + 80);
+  const relLabelEnd = headerWindow.indexOf("-----");
+  if (relLabelEnd === -1) {
+    if (text.length - (beginIdx + 11) >= 69)
+      return "";
+    return PEM_HEADER_ALLOWED_RE.test(headerWindow) ? null : "";
+  }
+  const label = headerWindow.slice(0, relLabelEnd);
+  return PEM_LABEL_RE.test(label) ? `-----END ${label}-----` : "";
+}
+function hasActivePemHeader(text) {
+  const beginIdx = text.lastIndexOf("-----BEGIN ");
+  if (beginIdx === -1 || text.length - beginIdx > MAX_PEM_BYTES)
+    return false;
+  const endMarker = pemEndMarkerFor(text, beginIdx);
+  if (endMarker === "")
+    return false;
+  if (endMarker === null)
+    return true;
+  return text.indexOf(endMarker, beginIdx + 11) === -1;
+}
+function pemEndCovering(text, idx) {
+  const beginIdx = text.lastIndexOf("-----BEGIN ", idx);
+  if (beginIdx === -1 || idx - beginIdx > MAX_PEM_BYTES)
+    return -1;
+  const endMarker = pemEndMarkerFor(text, beginIdx);
+  if (!endMarker)
+    return -1;
+  const endIdx = text.indexOf(endMarker, beginIdx + 11);
+  if (endIdx === -1)
+    return -1;
+  const pemEnd = endIdx + endMarker.length;
+  return idx < pemEnd ? pemEnd : -1;
+}
 var STRONG_STREAM_DELIMS = new Set([",", "}", "]", ";", ">", "<", "&"]);
+var WORD_CHAR_RE = /[A-Za-z0-9_]/;
+var ASSIGNMENT_VAL_CHAR_RE = /[^\s"'`\r\n,;{}[\]<>\\]/;
+var KNOWN_URL_SCHEME_RE = /(?:https?|postgres(?:ql)?|mysql|mongodb(?:\+srv)?|rediss?|amqps?)$/i;
+var URL_AUTHORITY_BREAK_RE = /[\s/"'`<>\\@]/;
+var URL_WEBHOOK_BREAK_RE = /[\s"'`<>\\,;&}\]]/;
+function schemeStartAt(carry, sepIdx) {
+  const schemeWindow = carry.slice(Math.max(0, sepIdx - 16), sepIdx);
+  const schemeMatch = KNOWN_URL_SCHEME_RE.exec(schemeWindow);
+  return schemeMatch ? sepIdx - schemeMatch[0].length : -1;
+}
+function isStreamWebhookPath(afterSep) {
+  for (const host of STREAM_WEBHOOK_HOSTS) {
+    if (afterSep.startsWith(host) || host.startsWith(afterSep))
+      return true;
+  }
+  return false;
+}
+function cookieHeaderStartCovering(input) {
+  const { carry, pos, floor } = input;
+  const start = Math.max(floor, pos - 512);
+  const rel = findCookieStreamPrefixStart(carry.slice(start, pos));
+  return rel === -1 ? -1 : start + rel;
+}
+function urlStartCovering(carry, pos) {
+  const aheadSep = carry.indexOf("://", Math.max(0, pos - 2));
+  if (aheadSep !== -1 && aheadSep - pos <= 12) {
+    const start = schemeStartAt(carry, aheadSep);
+    if (start !== -1 && start <= pos)
+      return start;
+  }
+  const searchFrom = Math.max(0, pos - 512);
+  const sepIdx = carry.lastIndexOf("://", Math.min(carry.length - 1, pos));
+  if (sepIdx === -1 || sepIdx < searchFrom)
+    return -1;
+  const schemeStart = schemeStartAt(carry, sepIdx);
+  if (schemeStart === -1)
+    return -1;
+  const afterSep = carry.slice(sepIdx + 3, pos);
+  if (!URL_AUTHORITY_BREAK_RE.test(afterSep))
+    return schemeStart;
+  if (isStreamWebhookPath(afterSep) && !URL_WEBHOOK_BREAK_RE.test(afterSep)) {
+    return schemeStart;
+  }
+  return -1;
+}
+function authStartCovering(carry, pos) {
+  const window2 = carry.slice(Math.max(0, pos - 64), pos);
+  const match = AUTH_HEADER_PREFIX_RE.exec(window2);
+  if (!match)
+    return -1;
+  return pos - match[0].length;
+}
+function backslashCut(carry, index) {
+  let runStart = index;
+  while (runStart > 0 && carry[runStart - 1] === "\\")
+    runStart -= 1;
+  return (index - runStart + 1) % 2 === 0 ? index + 1 : Math.max(1, index);
+}
+function findStrongDelimCut(input) {
+  const { carry, cut, floor } = input;
+  for (let i = cut - 1;i >= floor; i -= 1) {
+    const ch = carry[i];
+    if (ch === "\\") {
+      if (carry[i + 1] === '"') {
+        if (cookieHeaderStartCovering({ carry, pos: i, floor }) !== -1) {
+          continue;
+        }
+        const before = carry.slice(Math.max(0, i - 64), i + 2);
+        if (AUTH_PREFIX_RE.test(before) || authStartCovering(carry, i + 2) !== -1) {
+          continue;
+        }
+      }
+      return backslashCut(carry, i);
+    }
+    if (!STRONG_STREAM_DELIMS.has(ch))
+      continue;
+    if (urlStartCovering(carry, i) !== -1)
+      continue;
+    if ((ch === ";" || ch === ",") && cookieHeaderStartCovering({ carry, pos: i, floor }) !== -1) {
+      continue;
+    }
+    if (ch === "&") {
+      const authStart = backtrackAuthStart({
+        carry,
+        cut: i,
+        floor,
+        limit: Math.max(floor, i - 3200)
+      });
+      if (authStart !== -1 && carry[authStart] !== "?" && carry[authStart] !== "&") {
+        continue;
+      }
+      if (i > floor)
+        return i;
+    }
+    return i + 1;
+  }
+  return -1;
+}
+function backtrackAuthStart(input) {
+  const { carry, cut, floor, limit } = input;
+  let pos = cut;
+  while (pos > limit && ASSIGNMENT_VAL_CHAR_RE.test(carry[pos - 1])) {
+    const prev = carry[pos - 1];
+    if ((prev === "=" || prev === ":") && authStartCovering(carry, pos) !== -1) {
+      break;
+    }
+    pos -= 1;
+  }
+  const authStart = authStartCovering(carry, pos);
+  return authStart >= floor ? Math.max(1, authStart) : -1;
+}
 var MULTI_SEP_CHARS = new Set(["-", ".", ":", "+", "/", "="]);
+var TOKEN_ALL_CHAR_RE = /[A-Za-z0-9_.:+~/=-]/;
+function skipJsonEscapePrefix(carry, start) {
+  if (start > 0 && carry[start - 1] === "\\" && (carry[start] === "n" || carry[start] === "r" || carry[start] === "t")) {
+    let slashes = 0;
+    for (let k = start - 1;k >= 0 && carry[k] === "\\"; k -= 1)
+      slashes += 1;
+    if (slashes % 2 === 1)
+      return start + 1;
+  }
+  return start;
+}
+function isMultiSegPrefixAt(input) {
+  const { carry, limit, pos } = input;
+  let seps = 0;
+  for (let j = pos - 1;j >= limit; j -= 1) {
+    const ch = carry[j];
+    if (!TOKEN_ALL_CHAR_RE.test(ch)) {
+      const start = skipJsonEscapePrefix(carry, j + 1);
+      return start < pos && MULTI_SEG_PREFIX_RE.test(carry.slice(start, pos));
+    }
+    if (MULTI_SEP_CHARS.has(ch) && j < pos - 1) {
+      if (MULTI_SEG_PREFIX_RE.test(carry.slice(j + 1, pos)))
+        return true;
+      seps += 1;
+      if (seps >= 8)
+        return false;
+    }
+  }
+  const start = skipJsonEscapePrefix(carry, limit);
+  return start < pos && MULTI_SEG_PREFIX_RE.test(carry.slice(start, pos));
+}
+function backtrackTokenCut(input) {
+  const { carry, cut, floor } = input;
+  const cookieStart = cookieHeaderStartCovering({ carry, pos: cut, floor });
+  if (cookieStart >= floor)
+    return Math.max(1, cookieStart);
+  const urlStart = urlStartCovering(carry, cut);
+  if (urlStart >= floor)
+    return Math.max(1, urlStart);
+  const limit = Math.max(floor, cut - 3200);
+  const authStart = backtrackAuthStart({ carry, cut, floor, limit });
+  if (authStart !== -1)
+    return authStart;
+  let pos = cut;
+  while (pos > limit) {
+    const prev = carry[pos - 1];
+    if (WORD_CHAR_RE.test(prev) || MULTI_SEP_CHARS.has(prev) && isMultiSegPrefixAt({ carry, limit, pos })) {
+      pos -= 1;
+      continue;
+    }
+    break;
+  }
+  if (pos > floor && (carry[pos - 1] === "?" || carry[pos - 1] === "&") && STREAM_QUERY_KEY_RE.test(carry.slice(pos, pos + 32))) {
+    pos -= 1;
+  }
+  const afterAuth = authStartCovering(carry, pos);
+  if (afterAuth >= floor)
+    return Math.max(1, afterAuth);
+  const afterUrl = urlStartCovering(carry, pos);
+  if (afterUrl >= floor)
+    return Math.max(1, afterUrl);
+  if (pos > limit)
+    return pos;
+  return pos === floor && floor > 1 ? floor : Math.max(1, cut);
+}
+function stepRuntimeSecretClamp(input) {
+  const { carry, pos, runtimeSecrets, forward } = input;
+  let best = pos;
+  for (const secret of runtimeSecrets) {
+    if (!secret)
+      continue;
+    const start = Math.max(0, pos - secret.length + 1);
+    const end = Math.min(carry.length, pos + secret.length - (forward ? 0 : 1));
+    const slice = carry.slice(start, end);
+    for (let rel = slice.indexOf(secret);rel !== -1; rel = slice.indexOf(secret, rel + 1)) {
+      const mStart = start + rel;
+      const mEnd = mStart + secret.length;
+      if (forward) {
+        if (mStart <= pos && mEnd > best)
+          best = mEnd;
+      } else if (mStart < pos && mEnd > pos && mStart < best)
+        best = mStart;
+    }
+  }
+  return best;
+}
+function clampOutsideRuntimeSecrets(input) {
+  const { carry, runtimeSecrets } = input;
+  let pos = input.candidate;
+  if (!runtimeSecrets?.length || pos <= 0)
+    return pos;
+  const step = (p, forward) => stepRuntimeSecretClamp({ carry, pos: p, runtimeSecrets, forward });
+  while (pos > 0) {
+    const next2 = step(pos, false);
+    if (next2 >= pos)
+      return pos;
+    pos = next2;
+  }
+  const limit = input.maxForwardEnd ?? carry.length - 1;
+  let endPos = 0;
+  while (endPos <= limit) {
+    const next2 = step(endPos, true);
+    if (next2 <= endPos)
+      break;
+    endPos = next2;
+  }
+  return endPos <= limit ? endPos : 0;
+}
+function clampOutsidePem(input) {
+  const { carry, candidate, target } = input;
+  const covEnd = pemEndCovering(carry, candidate);
+  if (covEnd === -1)
+    return candidate;
+  const covBegin = carry.lastIndexOf("-----BEGIN ", candidate);
+  if (candidate <= covBegin)
+    return candidate;
+  return covEnd <= target ? covEnd : Math.max(1, covBegin);
+}
+function finalizeStreamCut(input) {
+  const afterSecrets = clampOutsideRuntimeSecrets({
+    ...input,
+    maxForwardEnd: input.target
+  });
+  return clampOutsidePem({
+    carry: input.carry,
+    candidate: afterSecrets,
+    target: input.target
+  });
+}
+function pemBoundsAtCut(carry, target) {
+  const lastBegin = carry.lastIndexOf("-----BEGIN ", target);
+  if (lastBegin <= 0 || target - lastBegin > MAX_PEM_BYTES) {
+    return { cut: target, pemFloor: 1 };
+  }
+  const endMarker = pemEndMarkerFor(carry, lastBegin);
+  if (endMarker === null)
+    return { cut: lastBegin, pemFloor: 1 };
+  if (endMarker === "")
+    return { cut: target, pemFloor: 1 };
+  const endIdx = carry.indexOf(endMarker, lastBegin + 11);
+  const pemEnd = endIdx === -1 ? -1 : endIdx + endMarker.length;
+  if (pemEnd === -1 || pemEnd > target)
+    return { cut: lastBegin, pemFloor: 1 };
+  return { cut: target, pemFloor: pemEnd };
+}
+function findSafeStreamCut(input) {
+  const { carry, target, runtimeSecrets } = input;
+  const { cut, pemFloor } = pemBoundsAtCut(carry, target);
+  const floor = Math.max(pemFloor, cut - 4096);
+  const strong = findStrongDelimCut({ carry, cut, floor });
+  if (strong !== -1) {
+    return finalizeStreamCut({
+      carry,
+      candidate: strong,
+      target,
+      runtimeSecrets
+    });
+  }
+  for (let i = cut - 1;i >= floor; i -= 1) {
+    const ch = carry[i];
+    if (ch !== " " && ch !== "\t" && ch !== '"' && ch !== "'")
+      continue;
+    if ((ch === " " || ch === "\t" || ch === '"') && cookieHeaderStartCovering({ carry, pos: i, floor }) !== -1) {
+      continue;
+    }
+    const escapedQuote = ch === '"' && i > 0 && carry[i - 1] === "\\";
+    const before = carry.slice(Math.max(0, i - 64), escapedQuote ? i + 1 : i);
+    if (!AUTH_PREFIX_RE.test(before)) {
+      const candidate = ch === " " || ch === "\t" ? i + 1 : escapedQuote ? i - 1 : i;
+      if (candidate > 0) {
+        return finalizeStreamCut({ carry, candidate, target, runtimeSecrets });
+      }
+    }
+  }
+  const tokenCut = backtrackTokenCut({ carry, cut, floor });
+  return finalizeStreamCut({
+    carry,
+    candidate: tokenCut,
+    target,
+    runtimeSecrets
+  });
+}
+function multilineSecretPrefixStart(carry, runtimeSecrets) {
+  if (!runtimeSecrets || runtimeSecrets.length === 0)
+    return -1;
+  let earliest = -1;
+  for (const secret of runtimeSecrets) {
+    const firstBreak = secret.search(/[\r\n]/);
+    if (firstBreak === -1)
+      continue;
+    const head = secret.slice(0, firstBreak + 1);
+    const searchFrom = Math.max(0, carry.length - secret.length + 1);
+    let idx = carry.indexOf(head, searchFrom);
+    while (idx !== -1) {
+      if (secret.startsWith(carry.slice(idx))) {
+        earliest = earliest === -1 ? idx : Math.min(earliest, idx);
+        break;
+      }
+      idx = carry.indexOf(head, idx + 1);
+    }
+  }
+  return earliest;
+}
+function clampBreakCut(input) {
+  const { carry, runtimeSecrets } = input;
+  let cut = input.cut;
+  const authStart = authStartCovering(carry, cut);
+  if (authStart !== -1)
+    cut = authStart;
+  cut = clampOutsideRuntimeSecrets({ carry, candidate: cut, runtimeSecrets });
+  const multiStart = multilineSecretPrefixStart(carry, runtimeSecrets);
+  if (multiStart !== -1 && multiStart < cut)
+    cut = multiStart;
+  if (pemEndCovering(carry, cut) !== -1) {
+    cut = Math.max(0, carry.lastIndexOf("-----BEGIN ", cut));
+  }
+  return cut;
+}
+function splitFlushablePrefix(input) {
+  const { carry, overlapBytes, runtimeSecrets } = input;
+  if (hasActivePemHeader(carry)) {
+    const cut = clampBreakCut({
+      carry,
+      cut: carry.lastIndexOf("-----BEGIN "),
+      runtimeSecrets
+    });
+    return cut > 0 ? { emit: carry.slice(0, cut), keep: carry.slice(cut) } : null;
+  }
+  const lastBreak = Math.max(carry.lastIndexOf(`
+`), carry.lastIndexOf("\r"));
+  if (lastBreak !== -1) {
+    const pemEnd = pemEndCovering(carry, lastBreak);
+    const cut = clampBreakCut({
+      carry,
+      cut: pemEnd !== -1 ? pemEnd : lastBreak + 1,
+      runtimeSecrets
+    });
+    if (cut > 0)
+      return { emit: carry.slice(0, cut), keep: carry.slice(cut) };
+  }
+  if (carry.length > Math.max(MAX_STREAM_CARRY_BYTES, overlapBytes)) {
+    const target = Math.max(1, carry.length - overlapBytes);
+    const cut = findSafeStreamCut({ carry, target, runtimeSecrets });
+    if (cut > 0)
+      return { emit: carry.slice(0, cut), keep: carry.slice(cut) };
+    if (!runtimeSecrets?.length)
+      return null;
+    const clamped = clampOutsideRuntimeSecrets({
+      carry,
+      candidate: target,
+      runtimeSecrets,
+      maxForwardEnd: target
+    });
+    if (clamped !== 0)
+      return null;
+    const keepFrom = stepRuntimeSecretClamp({
+      carry,
+      pos: target,
+      runtimeSecrets,
+      forward: false
+    });
+    return keepFrom > 0 && keepFrom < target ? { emit: input.redactedMarker ?? REDACTED, keep: carry.slice(keepFrom) } : null;
+  }
+  return null;
+}
 var NULL_BODY_STATUSES = new Set([101, 204, 205, 304]);
 var scrubbedResponses = new WeakSet;
 var STREAMING_CONTENT_TYPES = new Set([
@@ -168054,6 +168523,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import {
   appendFile,
+  chmod,
   mkdir as mkdir2,
   open as open3,
   readdir as readdir2,
@@ -168061,6 +168531,7 @@ import {
   rename,
   rm,
   stat as stat2,
+  unlink,
   writeFile
 } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -168938,7 +169409,7 @@ async function withFileLock(lockPath, fn) {
   const deadline = Date.now() + 3000;
   while (!handle) {
     try {
-      handle = await open3(lockPath, "wx");
+      handle = await open3(lockPath, "wx", 384);
     } catch {
       const info = await stat2(lockPath).catch(() => null);
       if (info && Date.now() - info.mtimeMs > 1e4) {
@@ -169119,6 +169590,29 @@ function emptyLocalFlow(input) {
 async function appendTextFile(input) {
   await mkdir2(dirname2(input.filePath), { recursive: true });
   await appendFile(input.filePath, input.content, "utf8");
+}
+var readOptionalTextFile = (p) => existsSync(p) ? readFile(p, "utf8") : Promise.resolve(null);
+async function updateSecretTextFileAtomic(input) {
+  const dir = dirname2(input.filePath);
+  const name = basename2(input.filePath);
+  const existed = existsSync(dir);
+  await mkdir2(dir, { recursive: true, mode: 448 });
+  if (!existed || basename2(dir) === "secrets")
+    await chmod(dir, 448);
+  return withFileLock(join2(dir, `.${name}.lock`), async () => {
+    const prev = existsSync(input.filePath) ? await readFile(input.filePath, "utf8") : "";
+    const { content, result } = input.update(prev);
+    const tmp = join2(dir, `.${name}.${process.pid}.${randomUUID().slice(0, 12)}.tmp`);
+    try {
+      await writeFile(tmp, content, { encoding: "utf8", mode: 384 });
+      await chmod(tmp, 384);
+      await rename(tmp, input.filePath);
+    } catch (error) {
+      await unlink(tmp).catch(() => {});
+      throw error;
+    }
+    return result;
+  });
 }
 
 // apps/plugin/src/gate/git.ts
@@ -171930,6 +172424,7 @@ function resolveTarget(input) {
       skillsDir: join3(base, "skills"),
       extraSkillsDirs: [],
       rulesDir: null,
+      extraRulesDirs: [],
       flowsDir,
       workflowsDir
     };
@@ -171947,6 +172442,7 @@ function resolveTarget(input) {
       skillsDir,
       extraSkillsDirs: [],
       rulesDir: null,
+      extraRulesDirs: [],
       flowsDir,
       workflowsDir
     };
@@ -171963,6 +172459,7 @@ function resolveTarget(input) {
       skillsDir: join3(base, "skills"),
       extraSkillsDirs: [],
       rulesDir: join3(base, "rules"),
+      extraRulesDirs: [],
       flowsDir,
       workflowsDir
     };
@@ -171979,6 +172476,7 @@ function resolveTarget(input) {
       skillsDir: join3(base, "skills"),
       extraSkillsDirs: [],
       rulesDir: null,
+      extraRulesDirs: [],
       flowsDir,
       workflowsDir
     };
@@ -171992,6 +172490,7 @@ function resolveTarget(input) {
       skillsDir: join3(base, "skills"),
       extraSkillsDirs: scope === "global" ? [join3(homeDir, ".gemini", "config", "skills")] : [],
       rulesDir: join3(base, "rules"),
+      extraRulesDirs: scope === "global" ? [join3(homeDir, ".gemini", "config", "rules")] : [],
       flowsDir,
       workflowsDir
     };
@@ -172007,6 +172506,7 @@ function resolveTarget(input) {
     skillsDir: join3(claudeDir, "skills"),
     extraSkillsDirs: [],
     rulesDir: join3(claudeDir, "rules"),
+    extraRulesDirs: [],
     flowsDir,
     workflowsDir
   };
@@ -173618,6 +174118,26 @@ function runStreamingCommand(input) {
       finish(127);
     });
     child.on("close", (code) => finish(code ?? 1));
+  });
+}
+function runPipedCommand(input) {
+  return new Promise((resolveRun, rejectRun) => {
+    const [bin, ...args] = input.command;
+    if (!bin) {
+      rejectRun(new Error("missing command"));
+      return;
+    }
+    const child = spawn(bin, args, {
+      cwd: input.cwd,
+      env: input.env ?? process.env,
+      stdio: ["inherit", "pipe", "pipe"]
+    });
+    child.stdout?.on("data", (chunk) => input.onStdout(chunk));
+    child.stderr?.on("data", (chunk) => input.onStderr(chunk));
+    child.on("error", rejectRun);
+    child.on("close", (code, signal) => {
+      resolveRun({ exitCode: code ?? (signal ? 128 : 1) });
+    });
   });
 }
 function isTrustedHookRepo(input) {
@@ -194271,9 +194791,16 @@ function formatDoctorReport(r) {
 
 // apps/plugin/src/install/index.ts
 import { randomBytes as randomBytes2 } from "node:crypto";
-import { existsSync as existsSync12 } from "node:fs";
-import { mkdir as mkdir5, readFile as readFile3, rename as rename2, unlink as unlink2, writeFile as writeFile3 } from "node:fs/promises";
-import { dirname as dirname11, join as join14 } from "node:path";
+import { existsSync as existsSync12, lstatSync as lstatSync4, readlinkSync } from "node:fs";
+import {
+  chmod as chmod2,
+  mkdir as mkdir5,
+  readFile as readFile3,
+  rename as rename2,
+  unlink as unlink3,
+  writeFile as writeFile3
+} from "node:fs/promises";
+import { dirname as dirname11, join as join14, resolve as resolve15 } from "node:path";
 
 // apps/plugin/src/install/args.ts
 import { existsSync as existsSync10, readFileSync as readFileSync7 } from "node:fs";
@@ -194286,6 +194813,7 @@ function usageText() {
     "       nosta install --status [--repo <dir>] [--json]",
     "       nosta doctor [--repo <dir>] [--json]",
     "       nosta time [--log <path>] [--category <name>] [--cwd <dir>] -- <command...>",
+    "       nosta secret <names|check|set|exec> [options...]",
     "       nosta flow <start|validate|get|history|advance|approve|bypass|sync> [--json <payload> | --file <path>]",
     "       nosta artifact <guide|publish> [--json <payload> | --file <path>] [--proof-file <bundle.json>]",
     "       nosta proof <capture|capture-visual|capture-schema|capture-bench|render> [--json <payload> | --file <path>]",
@@ -194956,6 +195484,23 @@ async function copyStandards(input) {
   }
   return copied;
 }
+var YAML_FRONTMATTER_RE = /^(?:\uFEFF)?---\r?\n(?:[\s\S]*?\r?\n)?---(?:\r?\n|$)/;
+var LEADING_BLANK_FRONTMATTER_RE = /^(\uFEFF?---\r?\n)\r?\n/;
+var ALWAYS_ON_FRONTMATTER = `---
+trigger: always_on
+---
+
+`;
+function renderRuleContent(raw, ensureAlwaysOnFrontmatter) {
+  if (!ensureAlwaysOnFrontmatter)
+    return raw;
+  const text = raw.toString("utf8");
+  if (YAML_FRONTMATTER_RE.test(text)) {
+    const normalized = text.replace(LEADING_BLANK_FRONTMATTER_RE, "$1");
+    return normalized === text ? raw : Buffer.from(normalized, "utf8");
+  }
+  return Buffer.from(`${ALWAYS_ON_FRONTMATTER}${text}`, "utf8");
+}
 async function isManagedRuleDest(target) {
   const destInfo = await lstat2(target.dest).catch(() => null);
   if (!destInfo)
@@ -194977,6 +195522,9 @@ async function isManagedRuleDest(target) {
   const srcBytes = await readFile2(target.src).catch(() => null);
   if (srcBytes?.equals(destBytes))
     return true;
+  if (srcBytes && target.ensureAlwaysOnFrontmatter && renderRuleContent(srcBytes, true).equals(destBytes)) {
+    return true;
+  }
   return isKnownStandardBaseline({
     name: target.name,
     destBytes,
@@ -194990,12 +195538,12 @@ async function writeRuleEntry(target) {
     try {
       await symlink(target.src, target.dest, "file");
       return false;
-    } catch {
-      await cp(target.src, target.dest, { force: true });
-      return true;
-    }
+    } catch {}
   }
-  await cp(target.src, target.dest, { force: true });
+  if (!target.ensureAlwaysOnFrontmatter)
+    await cp(target.src, target.dest, { force: true });
+  else
+    await writeFile2(target.dest, renderRuleContent(await readFile2(target.src), true));
   return true;
 }
 async function readManagedRuleSet(target) {
@@ -195020,7 +195568,7 @@ async function recordRuleWriteOutcome(update2) {
     update2.managed.delete(update2.target.name);
     if (update2.target.dryRun)
       return false;
-    const srcBytes = await readFile2(update2.target.src);
+    const srcBytes = renderRuleContent(await readFile2(update2.target.src), update2.target.ensureAlwaysOnFrontmatter);
     update2.baselines[update2.target.name] = createHash11("sha256").update(srcBytes).digest("hex");
     return true;
   }
@@ -195058,7 +195606,8 @@ async function installRules(input) {
       mode,
       managedRoots: input.managedRoots ?? [],
       baselineDirs: input.baselineDirs ?? [],
-      recordedHash: baselines[name]
+      recordedHash: baselines[name],
+      ensureAlwaysOnFrontmatter: Boolean(input.ensureAlwaysOnFrontmatter)
     };
     if (!await isManagedRuleDest(target))
       continue;
@@ -195093,12 +195642,20 @@ var NOSTA_HOME_SUBDIRS = [
   "standards",
   "tools",
   "wiki",
+  "secrets",
   "temp/flows",
   "temp/runs"
 ];
 var WIKI_INDEX_STARTER = `# Personal Wiki
 
 Add engineering standards and reference docs here. Nosta surfaces this folder at session start.
+
+## Secrets
+
+Store local credentials in \`~/.nosta/secrets/agent.env\` (never read, print, or commit secret files directly). Use \`nosta secret\`:
+- \`nosta secret names\` / \`nosta secret check <KEY...>\` — inspect key presence without printing values
+- \`nosta secret set <KEY> [--from-env <VAR>]\` — save or update atomically (\`0600\`)
+- \`nosta secret exec [--only KEY1,KEY2] -- <cmd> [args...]\` — inject secrets and scrub stdout/stderr
 `;
 function resolveInitPacks(options) {
   const catalog = discoverAllPacks({
@@ -195145,8 +195702,15 @@ async function scaffoldNostaHome(input) {
   for (const rel of NOSTA_HOME_SUBDIRS) {
     const dir = join14(input.nostaHome, rel);
     if (!existsSync12(dir)) {
-      if (!input.dryRun)
-        await mkdir5(dir, { recursive: true });
+      if (!input.dryRun) {
+        const isSecrets = rel === "secrets";
+        await mkdir5(dir, {
+          recursive: true,
+          ...isSecrets ? { mode: 448 } : {}
+        });
+        if (isSecrets)
+          await chmod2(dir, 448);
+      }
       created.push(rel);
     }
   }
@@ -195156,8 +195720,27 @@ async function scaffoldNostaHome(input) {
   }
   return created;
 }
+function dedupeTargetDirs(dirs) {
+  const seen = new Set;
+  const out = [];
+  for (const dir of dirs) {
+    const abs = resolve15(dir);
+    let key = resolveRealPath(abs);
+    if (!existsSync12(abs)) {
+      try {
+        if (lstatSync4(abs).isSymbolicLink())
+          key = resolveRealPath(resolve15(dirname11(abs), readlinkSync(abs)));
+      } catch {}
+    }
+    if (seen.has(key))
+      continue;
+    seen.add(key);
+    out.push(dir);
+  }
+  return out;
+}
 async function syncPersonalAndLocalAssets(input) {
-  const { options, skillTargets, rulesDir, managedRoots } = input;
+  const { options, skillTargets, ruleTargets, managedRoots } = input;
   const userSkillsLinked = new Set;
   const userRulesLinked = new Set;
   const overridesApplied = new Set;
@@ -195172,10 +195755,10 @@ async function syncPersonalAndLocalAssets(input) {
       userSkillsLinked.add(skill);
     }
   }
-  if (rulesDir) {
+  for (const targetDir of ruleTargets) {
     for (const rule of await installRules({
       sourceDir: join14(options.nostaHome, "rules"),
-      targetDir: rulesDir,
+      targetDir,
       dryRun: options.dryRun,
       mode: "link",
       managedRoots
@@ -195196,10 +195779,10 @@ async function syncPersonalAndLocalAssets(input) {
         overridesApplied.add(`skill:${skill}`);
       }
     }
-    if (rulesDir) {
+    for (const targetDir of ruleTargets) {
       for (const rule of await installRules({
         sourceDir: join14(options.cwd, ".nosta", "rules"),
-        targetDir: rulesDir,
+        targetDir,
         dryRun: options.dryRun,
         mode: "link",
         managedRoots
@@ -195256,7 +195839,15 @@ async function syncHarnessAssets(input) {
     options.assetsDir,
     ...resolvedPacks.map((entry) => entry.dir)
   ];
-  const skillTargets = [target.skillsDir, ...target.extraSkillsDirs];
+  const skillTargets = dedupeTargetDirs([
+    target.skillsDir,
+    ...target.extraSkillsDirs
+  ]);
+  const ruleTargets = dedupeTargetDirs([
+    ...target.rulesDir ? [target.rulesDir] : [],
+    ...target.extraRulesDirs
+  ]);
+  const ensureAlwaysOnFrontmatter = target.harness === "antigravity";
   const skillsCopied = new Set;
   const rulesCopied = new Set;
   const flowsCopied = new Set;
@@ -195273,9 +195864,9 @@ async function syncHarnessAssets(input) {
       dryRun: options.dryRun
     });
   }
-  if (target.rulesDir) {
+  for (const targetDir of ruleTargets) {
     await pruneDanglingManagedLinks({
-      targetDir: target.rulesDir,
+      targetDir,
       managedRoots,
       dryRun: options.dryRun
     });
@@ -195292,12 +195883,13 @@ async function syncHarnessAssets(input) {
         skillsCopied.add(skill);
       }
     }
-    if (target.rulesDir) {
+    for (const targetDir of ruleTargets) {
       for (const rule of await installRules({
         sourceDir: join14(root, "rules"),
-        targetDir: target.rulesDir,
+        targetDir,
         dryRun: options.dryRun,
-        managedRoots
+        managedRoots,
+        ensureAlwaysOnFrontmatter
       })) {
         rulesCopied.add(rule);
       }
@@ -195331,12 +195923,13 @@ async function syncHarnessAssets(input) {
   const personal = await syncPersonalAndLocalAssets({
     options,
     skillTargets,
-    rulesDir: target.rulesDir,
+    ruleTargets,
     managedRoots
   });
   return {
     skillsCopied: [...skillsCopied].sort(),
     userSkillsLinked: personal.userSkillsLinked,
+    ruleDirs: ruleTargets,
     rulesCopied: [...rulesCopied].sort(),
     userRulesLinked: personal.userRulesLinked,
     flowsCopied: [...flowsCopied].sort(),
@@ -195369,7 +195962,7 @@ async function initSingleHarness(input) {
         await writeFile3(tmpPath, content, { encoding: "utf8", mode: 384 });
         await rename2(tmpPath, mcpConfig.path);
       } catch (err) {
-        await unlink2(tmpPath).catch(() => {});
+        await unlink3(tmpPath).catch(() => {});
         throw err;
       }
     }
@@ -195445,7 +196038,8 @@ function formatInitSummary(result) {
     }
     lines.push(`  [${h.harness}] skills: ${h.skillsDir} (${h.skillsCopied.length} bundled, ${h.userSkillsLinked.length} personal)`);
     if (h.rulesDir && (h.rulesCopied.length > 0 || h.userRulesLinked.length > 0)) {
-      lines.push(`  [${h.harness}] rules:  ${h.rulesDir} (${h.rulesCopied.length} bundled, ${h.userRulesLinked.length} personal)`);
+      const rulesLabel = h.ruleDirs.join(", ") || h.rulesDir;
+      lines.push(`  [${h.harness}] rules:  ${rulesLabel} (${h.rulesCopied.length} bundled, ${h.userRulesLinked.length} personal)`);
     }
     if (h.flowsCopied.length > 0) {
       lines.push(`  [${h.harness}] flows:  .nosta/flows (${h.flowsCopied.length} templates)`);
@@ -195468,10 +196062,10 @@ function formatInitSummary(result) {
 
 // apps/plugin/src/metrics.ts
 import { createHash as createHash12 } from "node:crypto";
-import { join as join15, resolve as resolve15 } from "node:path";
+import { join as join15, resolve as resolve16 } from "node:path";
 var MAX_TAIL_CHARS = 4000;
 function parseTimeArgs(input) {
-  let cwd = resolve15(input.cwd ?? process.cwd());
+  let cwd = resolve16(input.cwd ?? process.cwd());
   let rawLogPath;
   let category;
   let cmdStart = -1;
@@ -195490,7 +196084,7 @@ function parseTimeArgs(input) {
       else if (tok === "--category")
         category = next2.trim() || undefined;
       else
-        cwd = resolve15(cwd, next2);
+        cwd = resolve16(cwd, next2);
       continue;
     }
     if (tok.startsWith("-")) {
@@ -195506,14 +196100,14 @@ function parseTimeArgs(input) {
   return {
     command,
     cwd,
-    logPath: rawLogPath ? resolve15(cwd, rawLogPath) : undefined,
+    logPath: rawLogPath ? resolve16(cwd, rawLogPath) : undefined,
     category
   };
 }
 function resolveMetricsDir(env = process.env) {
   const explicit = env.NOSTA_METRICS_DIR?.trim();
   if (explicit)
-    return resolve15(explicit);
+    return resolve16(explicit);
   return join15(resolveNostaHome(env), "metrics");
 }
 async function appendJsonlMetric(input) {
@@ -195625,6 +196219,392 @@ async function runTimedCommand(opts) {
   process.stderr.write(`nosta time: ${durationSeconds.toFixed(2)}s, exit ${exitCode}
 `);
   return { exitCode, durationMs, record, metricsPath };
+}
+
+// apps/plugin/src/secrets.ts
+import { join as join16, resolve as resolve17 } from "node:path";
+var SECRET_REDACTED = "[REDACTED]";
+var MAX_STREAM_CARRY = 64 * 1024;
+var MIN_STREAM_OVERLAP = 512;
+var MIN_SCRUB_SECRET_LENGTH = 6;
+var VALID_SECRET_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+var KEY_LINE_RE = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/;
+var SHORT_BEARER_RE = /\b(Bearer\s+)([A-Za-z0-9._~+/=-]{8,})/gi;
+var MULTI_REDACTED_RE = /(?:\[REDACTED\])+/g;
+var NEEDS_ENV_QUOTE_RE = /(?:^\s|\s$|^['"]|["\\#])/;
+var secretUsageText = () => `Usage: nosta secret names [--file <path>]
+` + `       nosta secret check [--file <path>] <KEY...>
+` + `       nosta secret set [--file <path>] [--from-env <VAR>] <KEY>
+` + "       nosta secret exec [--file <path>] [--only KEY1,KEY2] [--override] -- <cmd> [args...]";
+function resolveSecretsFilePath(input) {
+  return input?.file ? resolve17(input.file) : join16(resolveNostaHome(input?.env), "secrets", "agent.env");
+}
+var formatEnvValue = (value) => NEEDS_ENV_QUOTE_RE.test(value) ? JSON.stringify(value) : value;
+async function readSecretsFile(filePath) {
+  const raw = await readOptionalTextFile(filePath);
+  return raw === null ? {} : parseEnvText(raw);
+}
+function parseQuotedEnvValue(input) {
+  const v = input.raw;
+  const q = v[0];
+  if (q !== '"' && q !== "'")
+    return null;
+  let end = q === "'" ? v.indexOf("'", 1) : -1;
+  for (let i = 1;q === '"' && i < v.length; i += 1) {
+    if (v[i] === "\\")
+      i += 1;
+    else if (v[i] === '"') {
+      end = i;
+      break;
+    }
+  }
+  if (end === -1)
+    return null;
+  const rest = v.slice(end + 1).trim();
+  if (rest && !rest.startsWith("#"))
+    return null;
+  if (q === "'")
+    return v.slice(1, end);
+  try {
+    const d = JSON.parse(v.slice(0, end + 1));
+    return typeof d === "string" ? d : v.slice(1, end);
+  } catch {
+    return v.slice(1, end);
+  }
+}
+function parseEnvText(text) {
+  const values = {};
+  for (const rawLine of (text.startsWith("\uFEFF") ? text.slice(1) : text).split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#"))
+      continue;
+    const body = line.startsWith("export ") ? line.slice(7).trimStart() : line;
+    const eq = body.indexOf("=");
+    const key = eq > 0 ? body.slice(0, eq).trim() : "";
+    if (!VALID_SECRET_KEY_RE.test(key))
+      continue;
+    const raw = body.slice(eq + 1).trim();
+    const quoted = parseQuotedEnvValue({ raw });
+    if (quoted !== null)
+      values[key] = quoted;
+    else {
+      const ci = raw.indexOf(" #");
+      values[key] = ci >= 0 ? raw.slice(0, ci).trimEnd() : raw;
+    }
+  }
+  return values;
+}
+async function saveSecretValue(input) {
+  const key = input.key.trim();
+  if (!VALID_SECRET_KEY_RE.test(key))
+    throw new Error("invalid secret key name");
+  if (input.value.includes(`
+`) || input.value.includes("\r"))
+    throw new Error(`secret value for ${key} cannot contain newlines`);
+  if (!input.value)
+    throw new Error(`empty value for ${key}; use stdin or --from-env <VAR>`);
+  const entry = `${key}=${formatEnvValue(input.value)}`;
+  return updateSecretTextFileAtomic({
+    filePath: input.filePath,
+    update: (existingText) => {
+      const clean = existingText.startsWith("\uFEFF") ? existingText.slice(1) : existingText;
+      const lines = clean ? clean.replace(/\r?\n$/, "").split(/\r?\n/) : [];
+      const out = [];
+      let replaced = false;
+      for (const line of lines) {
+        if (KEY_LINE_RE.exec(line)?.[1] !== key)
+          out.push(line);
+        else if (!replaced) {
+          out.push(entry);
+          replaced = true;
+        }
+      }
+      if (!replaced)
+        out.push(entry);
+      return {
+        content: `${out.join(`
+`)}
+`,
+        result: replaced ? "updated" : "saved"
+      };
+    }
+  });
+}
+function expandSecretVariants(values) {
+  const out = new Set;
+  const add = (f) => {
+    if (f.length >= MIN_SCRUB_SECRET_LENGTH)
+      out.add(f);
+  };
+  for (const raw of values) {
+    if (!raw)
+      continue;
+    out.add(raw);
+    if (raw.length < MIN_SCRUB_SECRET_LENGTH)
+      continue;
+    const j = JSON.stringify(raw).slice(1, -1);
+    const e = encodeURIComponent(raw);
+    const el = e.replace(/%[0-9A-F]{2}/g, (m) => m.toLowerCase());
+    const b = Buffer.from(raw, "utf8").toString("base64");
+    const u = b.replaceAll("+", "-").replaceAll("/", "_");
+    for (const f of [j, JSON.stringify(j).slice(1, -1), e, el])
+      add(f);
+    for (const f of [e, el])
+      add(f.replaceAll("%20", "+"));
+    for (const f of [b, u]) {
+      add(f);
+      add(f.replace(/=+$/, ""));
+    }
+  }
+  return [...out].sort((a, b) => b.length - a.length);
+}
+function findPatternSpanEnd(probe) {
+  const { text, start, next: next2 } = probe;
+  const [prefix, tail] = [probe.prev.slice(-64), next2.slice(0, 1)];
+  const want = `${prefix}${REDACTED}${tail}`.replace(MULTI_REDACTED_RE, REDACTED);
+  for (let i = text.indexOf(next2, start + 1);i !== -1; ) {
+    const c2 = scrubSecrets(`${prefix}${text.slice(start, i)}${tail}`).replace(SHORT_BEARER_RE, `$1${REDACTED}`).replace(MULTI_REDACTED_RE, REDACTED);
+    if (c2 === want)
+      return i;
+    i = text.indexOf(next2, i + 1);
+  }
+  return text.indexOf(next2, start + 1);
+}
+function collectPatternSpans(target) {
+  const { text } = target;
+  let marker = "\x00NOSTA_S\x00";
+  while (text.includes(marker))
+    marker = `${marker}_`;
+  let marked = text.split(REDACTED).map((p) => {
+    const n = scrubSecrets(p);
+    return n === p ? p : n.replaceAll(REDACTED, marker);
+  }).join(REDACTED).replace(SHORT_BEARER_RE, `$1${marker}`);
+  while (marked.includes(`${marker}${marker}`))
+    marked = marked.replaceAll(`${marker}${marker}`, marker);
+  if (!marked.includes(marker))
+    return [];
+  const spans = [];
+  const pieces = marked.split(marker);
+  let cursor = 0;
+  for (let i = 0;i < pieces.length - 1; i += 1) {
+    const [prev, next2] = [pieces[i] ?? "", pieces[i + 1] ?? ""];
+    const start = cursor + prev.length;
+    const end = i === pieces.length - 2 ? text.length - next2.length : findPatternSpanEnd({ text, start, prev, next: next2 });
+    if (end > start)
+      spans.push([start, end]);
+    cursor = Math.max(end, start);
+  }
+  return spans;
+}
+function scrubSecretOutput(text, variants) {
+  const spans = collectPatternSpans({ text });
+  for (const secret of variants) {
+    if (!secret)
+      continue;
+    let i = text.indexOf(secret);
+    while (i !== -1) {
+      spans.push([i, i + secret.length]);
+      i = text.indexOf(secret, i + 1);
+    }
+  }
+  if (!spans.length)
+    return text;
+  spans.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+  let out = "";
+  let pos = 0;
+  let [curStart, curEnd] = spans[0] ?? [0, 0];
+  for (const [s, e] of spans.slice(1)) {
+    if (s <= curEnd)
+      curEnd = Math.max(curEnd, e);
+    else {
+      out += `${text.slice(pos, curStart)}${SECRET_REDACTED}`;
+      pos = curEnd;
+      curStart = s;
+      curEnd = e;
+    }
+  }
+  return `${out}${text.slice(pos, curStart)}${SECRET_REDACTED}${text.slice(curEnd)}`;
+}
+function createScrubStreamWriter(input) {
+  const decoder = new TextDecoder("utf-8", { fatal: false });
+  const maxLen = input.variants.reduce((m, s) => Math.max(m, s.length), 0);
+  const overlapBytes = Math.max(MIN_STREAM_OVERLAP, maxLen + 16);
+  let carry = "";
+  const emit = (seg) => {
+    if (seg)
+      input.write(scrubSecretOutput(seg, input.variants));
+  };
+  return {
+    push(chunk) {
+      carry += decoder.decode(chunk, { stream: true });
+      while (carry) {
+        const split = splitFlushablePrefix({
+          carry,
+          overlapBytes,
+          runtimeSecrets: input.variants,
+          redactedMarker: SECRET_REDACTED
+        });
+        if (!split)
+          return;
+        carry = split.keep;
+        emit(split.emit);
+      }
+    },
+    flush() {
+      carry += decoder.decode();
+      emit(carry);
+      carry = "";
+    }
+  };
+}
+function buildChildSecretEnv(input) {
+  const childEnv = { ...input.baseEnv };
+  const allow = input.only?.length ? new Set(input.only) : null;
+  const scrub = new Set;
+  for (const [key, value] of Object.entries(input.loaded)) {
+    scrub.add(value);
+    const cur = childEnv[key];
+    if (cur)
+      scrub.add(cur);
+    if ((!allow || allow.has(key)) && (input.override || !cur))
+      childEnv[key] = value;
+  }
+  for (const key of allow ?? [])
+    if (childEnv[key])
+      scrub.add(childEnv[key]);
+  return { childEnv, scrubValues: [...scrub] };
+}
+async function execWithSecrets(ctx) {
+  const { flags: f, filePath, env, cwd, writeStdout, writeStderr } = ctx;
+  const { childEnv, scrubValues } = buildChildSecretEnv({
+    loaded: await readSecretsFile(filePath),
+    baseEnv: env,
+    only: f.only,
+    override: f.override
+  });
+  const variants = expandSecretVariants(scrubValues);
+  const out = createScrubStreamWriter({ write: writeStdout, variants });
+  const errOut = createScrubStreamWriter({ write: writeStderr, variants });
+  try {
+    return (await runPipedCommand({
+      command: f.rest,
+      cwd,
+      env: childEnv,
+      onStdout: (c2) => out.push(c2),
+      onStderr: (c2) => errOut.push(c2)
+    })).exitCode;
+  } catch (err) {
+    throw new Error(scrubSecretOutput(err instanceof Error ? err.message : String(err), variants));
+  } finally {
+    out.flush();
+    errOut.flush();
+  }
+}
+function parseSecretFlags(input) {
+  const out = {
+    file: undefined,
+    fromEnv: undefined,
+    only: [],
+    override: false,
+    rest: []
+  };
+  for (let i = 0;i < input.argv.length; i += 1) {
+    const tok = input.argv[i] ?? "";
+    if (input.stopAtCommand && (tok === "--" || !tok.startsWith("-"))) {
+      out.rest = input.argv.slice(tok === "--" ? i + 1 : i);
+      break;
+    }
+    if (tok === "--override")
+      out.override = true;
+    else if (tok === "--file" || tok === "--from-env" || tok === "--only") {
+      const next2 = input.argv[++i];
+      if (!next2)
+        throw new Error(`missing value for ${tok}`);
+      if (tok === "--file")
+        out.file = next2;
+      else if (tok === "--from-env")
+        out.fromEnv = next2;
+      else {
+        const keys = next2.split(",").map((s) => s.trim()).filter(Boolean);
+        if (!keys.length)
+          throw new Error("missing key name for --only");
+        out.only.push(...keys);
+      }
+    } else if (tok.startsWith("-"))
+      throw new Error(`unknown option: ${tok.split("=")[0]}
+${secretUsageText()}`);
+    else
+      out.rest.push(tok);
+  }
+  return out;
+}
+async function runSecretNamesOrCheck(mode, ctx) {
+  const { flags: p, filePath, env, writeStdout } = ctx;
+  const badLen = mode === "names" ? p.rest.length > 0 : p.rest.length === 0;
+  if (p.fromEnv || p.only.length || p.override || badLen)
+    throw new Error(`invalid arguments for nosta secret ${mode}
+${secretUsageText()}`);
+  const loaded = await readSecretsFile(filePath);
+  if (mode === "names") {
+    const names = Object.keys(loaded).sort();
+    if (names.length)
+      writeStdout(`${names.join(`
+`)}
+`);
+    return 0;
+  }
+  let missing = 0;
+  for (const key of p.rest) {
+    const ok = Boolean(env[key]?.length || loaded[key]?.length);
+    writeStdout(`${key}: ${ok ? "present" : "MISSING"}
+`);
+    if (!ok)
+      missing += 1;
+  }
+  return missing ? 1 : 0;
+}
+async function runSecretSet(ctx) {
+  const { flags: p, filePath, env, readStdin, writeStdout } = ctx;
+  const key = p.rest[0];
+  if (p.only.length || p.override || p.rest.length !== 1 || !key)
+    throw new Error("Usage: nosta secret set [--file <path>] [--from-env <VAR>] <KEY>");
+  const value = p.fromEnv ? env[p.fromEnv] : (await readStdin?.() ?? "").replace(/\r?\n$/, "");
+  if (value === undefined)
+    throw new Error("source environment variable is not set");
+  writeStdout(`${key}: ${await saveSecretValue({ filePath, key, value })}
+`);
+  return 0;
+}
+async function runSecretCli(input) {
+  const [sub, ...rest] = input.argv;
+  const env = input.env ?? process.env;
+  const writeStdout = input.writeStdout ?? ((t) => process.stdout.write(t));
+  const writeStderr = input.writeStderr ?? ((t) => process.stderr.write(t));
+  if (!sub || sub === "--help" || sub === "-h") {
+    writeStdout(`${secretUsageText()}
+`);
+    return 0;
+  }
+  if (!["names", "check", "set", "exec"].includes(sub))
+    throw new Error(`unknown secret subcommand
+${secretUsageText()}`);
+  const flags = parseSecretFlags({ argv: rest, stopAtCommand: sub === "exec" });
+  const filePath = resolveSecretsFilePath({ file: flags.file, env });
+  const ctx = {
+    flags,
+    filePath,
+    env,
+    writeStdout,
+    readStdin: input.readStdin
+  };
+  if (sub === "names" || sub === "check")
+    return runSecretNamesOrCheck(sub, ctx);
+  if (sub === "set")
+    return runSecretSet(ctx);
+  if (flags.fromEnv || !flags.rest.length)
+    throw new Error(`invalid arguments for nosta secret exec
+${secretUsageText()}`);
+  return execWithSecrets({ ...ctx, cwd: input.cwd, writeStderr });
 }
 
 // apps/plugin/src/bin.ts
@@ -195833,6 +196813,14 @@ var CLI_HANDLERS = {
     if (result.exitCode !== 0)
       process.exitCode = result.exitCode;
   },
+  secret: async (rest) => {
+    const exitCode = await runSecretCli({
+      argv: rest,
+      readStdin: readStdinText
+    });
+    if (exitCode !== 0)
+      process.exitCode = exitCode;
+  },
   sync: async (rest) => runFlowSyncCli(rest),
   "classify-risk": async (rest) => {
     const result = await runClassifyRiskCli(rest);
@@ -195879,7 +196867,7 @@ async function handleCliFatalError(input) {
   const write = input.writeStderr ?? ((text) => process.stderr.write(text));
   write(`Error: ${message}
 `);
-  if (input.command === "hook")
+  if (input.command === "hook" || input.command === "secret")
     return;
   const report = input.report ?? reportPluginFailure;
   await report({

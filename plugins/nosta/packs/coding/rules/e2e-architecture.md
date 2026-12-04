@@ -1,3 +1,9 @@
+---
+
+trigger: always_on
+description: Keep E2E tests isolated and cleanly separated from production code.
+---
+
 # Keep E2E tests isolated and cleanly separated from production code
 
 Applies to repositories running Playwright or local full-stack E2E suites. When a monorepo uses the shared E2E engine layout (`packages/e2e/src/` and `apps/<app>/e2e/`), see `standards/e2e-architecture.md` (installed to `.nosta/standards/e2e-architecture.md` for project installs, or `~/.nosta/standards/e2e-architecture.md` for global installs).
