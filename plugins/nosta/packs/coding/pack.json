@@ -1,6 +1,6 @@
 {
   "version": 1,
   "name": "coding",
-  "description": "Unified software delivery pack: alignment, specs, build, E2E testing, bug diagnosis, code/test reviews, ship & release evidence, and PR landing.",
+  "description": "Unified software delivery pack: 1-gate Specs with objective review, worktree builds, unified Ship Review, single-tab ProofBundle verification, staging auto-ship with critical pause, and staging-to-main releases.",
   "extends": []
 }

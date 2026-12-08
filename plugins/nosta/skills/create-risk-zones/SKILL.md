@@ -20,7 +20,7 @@ Repositories without `.nosta/risk-zones.yaml` default fail-closed: every diff cl
    - `medium`: core application source code and shared runtime libraries.
    - `leaf`: docs, tests, E2E specs, fixtures, evals, and `.nosta/**`.
 3. **Map named decision-point gates:**
-   - Declare `gates` separately from workflow YAML (for example `go` and `ship`), mapping each zone to `hitl`, `auto`, or `flow:<name>` (for example `flow:council`).
+   - Declare `gates` separately from workflow YAML (for example `go` and `ship`), mapping each zone to `hitl`, `auto`, or `flow:<name>` (for example `flow:review`).
    - Any unmapped gate or zone fails closed to `hitl`.
 4. **Measure diff size caps from recent history:**
    - Inspect the last 30 non-merge commits (`git log --no-merges -n 30 --numstat`) and set `escalators` (`deletedNonTestCode`, `maxAddedLines`, `maxDeletedLines`, `maxFilesChanged`, and sensitive regex `patterns` such as SQL DDL).

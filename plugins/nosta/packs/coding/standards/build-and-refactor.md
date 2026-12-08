@@ -1,6 +1,6 @@
 # Build, Incremental Delivery, Worktrees, and Refactoring Standard
 
-Reference guide for incremental implementation, clean code shape, git worktree hygiene, merge simulation, metric-driven refactors, and behaviour-preserving refactoring.
+Reference guide for focused implementation, clean code shape, git worktree hygiene, metric-driven refactors, and behaviour-preserving refactoring.
 
 ---
 
@@ -9,8 +9,8 @@ Reference guide for incremental implementation, clean code shape, git worktree h
 ### Incremental Delivery
 
 - **Align before building complex work**: Agree on scope, edge cases, and verification criteria before writing code.
-- **Small, focused changes**: Keep each PR or milestone scoped to one coherent behaviour or fix so reviewers can inspect it quickly and revert cleanly if needed.
-- **Additive first**: Give new parameters defaults so existing callers keep working. When a signature change would ripple across unrelated modules, consider an additive path or a dedicated preparatory refactor PR.
+- **One issue = one PR**: Keep the full issue (code, tests, and proof) in one coherent PR — do not split a ticket into multiple PRs or flows based on line caps or test caps.
+- **Additive first**: Give new parameters defaults so existing callers keep working. When a signature change would ripple across unrelated modules, prefer an additive path or update callers cleanly in an earlier commit on the same branch.
 - **Match repository conventions**: Follow the repo's `AGENTS.md`, `CODING_STANDARDS.md`, lint rules, and any user-configured repo hooks.
 
 ### Practical Code Shape
@@ -52,21 +52,6 @@ git worktree add <path> -b <branch> origin/<base>
 
 - Never edit, commit, merge, revert, or cherry-pick directly on protected branches like `main` or `staging`; work in a feature branch or isolated worktree.
 - Follow shell safety practices: preserve test exit codes across pipes (`set -o pipefail` or `PIPESTATUS`), avoid self-matching `pgrep` patterns (`pgrep -f '[m]y-proc'`), and prefer async `spawn` over blocking `spawnSync` in E2E specs. If you want automated enforcement, author explicit repo hooks with the `create-hooks` skill.
-
-### Simulating Parallel Branch Merges
-
-Before planning merge order across multiple active branches, test pairwise mergeability without mutating any worktree:
-
-```bash
-# Check if one branch is already an ancestor of the other
-git merge-base --is-ancestor <tipA> <tipB>
-
-# Simulate merge without touching the working tree (exit 0 = clean, exit 1 = clash)
-git merge-tree --write-tree --name-only --no-messages <tipA> <tipB>
-```
-
-- Two individually green branches can still conflict; a three-dot diff (`base...tip`) does not prove mergeability.
-- When branches clash, pick a deterministic merge order (foundational changes underneath, smaller overlapping diffs on top) and resolve conflicts explicitly.
 
 ---
 

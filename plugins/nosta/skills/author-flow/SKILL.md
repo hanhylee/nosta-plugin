@@ -10,7 +10,7 @@ Use this skill when a user wants to capture a repeatable task as a durable Nosta
 
 ## Naming & Placement
 
-- Name every flow with a leading lowercase verb (`explore`, `align`, `spec`, `debug`, `implement`, `review`, `ship`, `land_pr`) — no redundant `nosta` prefixes.
+- Name every flow with a leading lowercase verb (`explore`, `spec`, `debug`, `implement`, `review`, `ship`, `land_pr`) — no redundant `nosta` prefixes.
 - Save repo workflows to `.nosta/flows/<name>.yaml`. Repo files override any opt-in starter pack template of the same name.
 
 ## Authoring Loop

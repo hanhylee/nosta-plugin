@@ -1,0 +1,61 @@
+name: prove_invariants
+version: 1
+workspace: default
+description: Discover implicit invariants across repository domains, formally prove each invariant or produce code-verified counterexamples, and independently verify findings before reporting.
+defaultTab: overview
+tabs:
+  - id: overview
+    description: Audit scope, domain partition, HEAD SHA, and severity count summary (URGENT / HIGH / MEDIUM / LOW).
+  - id: spec
+    description: Catalog of discovered implicit invariants grouped by architectural domain (invariants.md).
+  - id: diff
+    description: Reserved for follow-up enforcement diffs if approved counterexamples are fixed.
+  - id: ship
+    description: Independently verified counterexamples, pruned false positives, owning boundaries, and defensive remediations (verified-findings.md).
+evidence:
+  required: true
+  artifacts:
+    - invariants.md
+    - counterexamples.md
+    - verified-findings.md
+  checks:
+    - discover_invariants
+    - prove_or_falsify
+    - verify_counterexamples
+steps:
+  - id: discover_invariants
+    kind: agent
+    prompt: >-
+      Perform a strictly read-only scan of the repository at HEAD. Partition production code into
+      disjoint domains (auth and multi-tenant isolation, state machines and concurrency, billing
+      and quotas, storage/VFS/migrations, external I/O/proxy/cache/bundling, and linters/UI
+      contracts). For each domain, catalog every implicit invariant — any rule the code depends on
+      that is not enforced by types, schema constraints, atomic SQL predicates, or runtime guards —
+      recording exact file:line citations, the assumed rule, and all writers/readers relying on it.
+      Save the catalog to invariants.md and sync progress via sync_flow.
+    outputs:
+      - invariants.md
+  - id: prove_or_falsify
+    kind: agent
+    prompt: >-
+      For every implicit invariant in invariants.md, read all participating callers, write paths,
+      concurrency boundaries, and error/rollback paths in live code. Either prove the invariant
+      holds (citing the exact enforcing guard) or construct a concrete, code-verified
+      counterexample tracing entry point -> interleaving/input -> violated invariant, without
+      writing exploit payloads or modifying files. Classify confirmed counterexamples as URGENT,
+      HIGH, MEDIUM, or LOW; drop any claim lacking a concrete broken boundary. Write the proof and
+      counterexample table to counterexamples.md and sync via sync_flow.
+    outputs:
+      - counterexamples.md
+  - id: verify_counterexamples
+    kind: agent
+    prompt: >-
+      Run a fresh, read-only independent verification pass against live code for every URGENT,
+      HIGH, and MEDIUM counterexample in counterexamples.md. Re-trace each entry point to sink from
+      scratch, prune any false positive where an upstream or transactional guard already prevents
+      the failure, deduplicate findings that share a single owning invariant boundary, and specify
+      the concrete defensive enforcement and regression proof needed for each verified finding.
+      Record git HEAD SHA, severity counts, verified findings with file:line citations, and pruned
+      items in verified-findings.md, and publish the final summary via sync_flow.
+    outputs:
+      - verified-findings.md

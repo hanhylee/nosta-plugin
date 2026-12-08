@@ -1,18 +1,35 @@
 name: land_pr
 version: 1
 workspace: default
-description: Triage PR comments and CI checks, verify merge readiness, and merge on explicit owner confirmation.
+description: Triage PR comments and mergeability against origin/staging, classify risk, pause for human approval on critical risk zones, and merge into staging.
 evidence:
   required: true
   checks:
     - triage_pr
+    - classify_risk
 guards:
   approvalNodes:
-    - approve_merge
+    - approve_critical_merge
 steps:
   - id: triage_pr
     kind: agent
-    prompt: Inspect PR checks, review comments, and mergeability; fix any open findings and push updates.
-  - id: approve_merge
-    kind: wait
-    signal: merge_approved
+    prompt: Inspect PR checks, review comments, and mergeability against origin/staging; resolve any findings or conflicts, re-run timed gates and unified Ship Review, and confirm mergeability === "mergeable" and behindBy === 0.
+  - id: classify_risk
+    kind: command
+    where: local
+    run: nosta classify-risk --base origin/staging --gate ship
+  - id: risk_gate
+    kind: choose
+    value: gate_action
+    cases:
+      auto: []
+    default:
+      - id: approve_critical_merge
+        kind: wait
+        signal: merge_approved
+        what: "Approve critical-risk PR merge to staging"
+        cause: "Diff matched a critical or hitl risk zone against origin/staging"
+        action: "Inspect the Diff and Ship tabs, then Approve to merge into staging or Reject to keep paused."
+  - id: merge_staging
+    kind: agent
+    prompt: Confirm mergeability === "mergeable" and behindBy === 0 against origin/staging, squash-merge the PR into staging, remove the completed worktree, and mark the bound Flow complete.

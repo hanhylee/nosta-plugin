@@ -1,7 +1,7 @@
 name: review
 version: 1
 workspace: default
-description: Run a fresh-context code quality review on a branch or diff and record findings.
+description: Run one unified, fresh, read-only Ship Review checking code quality, test rigor, and Ship proof completeness together against the approved Spec.
 evidence:
   required: true
   artifacts:
@@ -11,6 +11,6 @@ evidence:
 steps:
   - id: review_diff
     kind: agent
-    prompt: Review the branch diff for correctness, simplicity, duplicate helpers, caller impact, and safe error handling.
+    prompt: Run one fresh, read-only unified Ship Review against the approved Spec, cumulative diff, added or modified tests, and single Ship tab ProofBundle evidence. Audit correctness, security, simplicity, reuse, caller impact, real-behavior test rigor (no mock-echoing or false-green traps), and fresh blast-radius proof coverage at HEAD. Return verdict PASS only when P1 and P2 findings are zero.
     outputs:
       - findings.md

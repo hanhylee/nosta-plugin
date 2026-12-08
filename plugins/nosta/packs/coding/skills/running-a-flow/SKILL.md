@@ -1,51 +1,51 @@
 ---
 
 name: running-a-flow
-description: Track a ticket or multi-branch feature through a Nosta Flow from alignment and spec through cumulative diff, Ship subtabs, and release verification.
+description: Track an issue through a 4-tab Nosta Flow (overview, spec, diff, ship) from Spec and objective Spec Review through cumulative difit diff, single Ship tab, staging auto-ship (critical pauses), and explicit staging-to-main release.
 ---
 
 # Running a flow
 
 ## Covers
 
-- Binding work to a Nosta Flow from the start (`overview`, `alignment`, `spec`, `diff`, and `ship` subtabs `proof`, `rollout`, `code-health`, `verdict`).
-- Keeping Flow tabs synced whenever decisions, specs, diffs, or verification checks change.
-- Coordinating multi-branch or parent/child Flows cleanly with risk-tiered shipping.
+- Binding work to a Nosta Flow from turn 1 with **four flat tabs** (`overview`, `spec`, `diff`, `ship`).
+- Running **one human gate (`spec`)** preceded by mandatory objective Spec Review (`review_spec`), **one unified Ship Review** (`nosta run review`), and **risk-gated shipping to `staging`** (`leaf`/`medium` auto-ship, `critical` pauses) with explicit `staging → main` releases.
+- Organizing complex issues as subflows within a single parent Flow, landing as one unified PR (`1 issue = 1 spec = 1 flow = 1 PR`).
 
 ## Actions
 
 ### 1. Single-ticket Flow
 
-1. Start or bind a ticket Flow early: validate any custom YAML workflow with `nosta flow validate --json '{"path":"<path>"}'` and call `nosta flow start --json '<json>'` (or bind on first `nosta artifact publish --json '<json>'` with `slot: "alignment"`).
-2. Keep published tabs current: publish `alignment` during design, `spec` before build approval, and re-sync immediately whenever agreed decisions change.
-3. During implementation and before requesting ship approval, sync cumulative branch diff and timed checks via `nosta flow sync --json '<json>'` and publish Ship subtabs (`proof`, `rollout`, `code-health`, `verdict`) via `nosta artifact guide` + `nosta artifact publish --json '<json>'`.
-4. Open ship approval requests with the clickable Flow URL so reviewers can inspect diff and proof in one place.
+1. Start or bind a ticket Flow on turn 1: validate any custom YAML workflow with `nosta flow validate --json '{"path":"<path>"}'` and call `nosta flow start --json '<json>'` (with flat tabs `overview`, `spec`, `diff`, `ship`) or bind on first `nosta artifact publish --json '<json>'` with `slot: "spec"`.
+2. Keep `spec` current: publish the Spec (`slot: "spec"`) with specific nouns, end-state invariants, UI sandbox spike screenshots (when frontend changes), a nested File Tree, and a Proof Plan; pass fresh read-only objective `review_spec` (`P1: 0 / P2: 0`) before human `approve_spec`; re-sync immediately whenever agreed decisions change.
+3. During implementation and before shipping, sync the cumulative `difit` branch diff and timed checks via `nosta flow sync --json '<json>'`, pass the single unified Ship Review (`nosta run review`), and publish the single `ship` tab (`slot: "ship"`, `--proof-file <bundle.json>`) via `nosta artifact guide` + `nosta artifact publish --json '<json>'`.
+4. Classify risk against `origin/staging` (`nosta classify-risk --base origin/staging --gate ship`): `leaf` and `medium` auto-merge into `staging` once gates + unified review pass; `critical` pauses and opens the approval request with the clickable Flow URL.
 
-### 2. Multi-branch / Parent-Child Flows
+### 2. Subflows for Complex Issues
 
-When coordinating a larger feature split across multiple independent branches or repositories:
+When an issue is complex enough to benefit from structured phases inside its single Flow:
 
-1. Create a Parent Flow and link one child Flow per independent branch (`nosta flow start --json '{"parentId":"<parent_flow_id>",...}'`).
-2. Align on specs up front (`speccing-a-ticket`) and assign non-overlapping file scopes to parallel worktrees so workers do not collide.
-3. Run bundled workflows (`nosta run implement`, `review`, `ship`, `land_pr`, `diagnose`, `release_review`) or repo-custom workflows per worktree.
-4. Classify diff risk (`nosta classify-risk`) per branch; escalate `critical` changes and unresolved trade-offs to the human owner.
-5. Before merging across branches, simulate pairwise merges with `git merge-tree --write-tree`, assemble a consolidated release review (`reviewing-a-release`), and sync final merged/completed state via `nosta flow sync --json '<json>'`.
+1. Create one parent Flow for the issue and link subflows (`nosta flow start --json '{"parentId":"<parent_flow_id>",...}'`) for internal phases as needed.
+2. Keep the entire issue on one spec and one unified PR — never split an issue into multiple PRs or flows based on line caps or test caps.
+3. Run bundled workflows (`nosta run spec`, `implement`, `review`, `ship`, `land_pr`, `diagnose`, `release_review`) or repo-custom workflows.
+4. Classify diff risk (`nosta classify-risk --base origin/staging --gate ship`) for the branch; pause and escalate `critical` changes and unresolved trade-offs to the human owner.
+5. Sync final merged/completed state via `nosta flow sync --json '<json>'` (`status: "complete"`). Promote `staging` → `main` only through an explicit human-approved `release_review`.
 
 ## Tools
 
-| Tool                                                                                  | Responsible for                                                                                       |
-| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `nosta flow validate` / `nosta flow start` / `nosta flow sync`                        | Creating, validating, and syncing ticket and parent/child Flows                                       |
-| `nosta artifact guide` / `nosta artifact publish`                                     | Publishing slotted Flow artifacts (`alignment`, `spec`, `proof`, `rollout`, `code-health`, `verdict`) |
-| `nosta run <align\|spec\|implement\|review\|ship\|land_pr\|diagnose\|release_review>` | Executing bundled or custom Nosta YAML workflows                                                      |
-| `nosta classify-risk` / `nosta time`                                                  | Risk classification and timed verification checks                                                     |
+| Tool                                                                           | Responsible for                                                                 |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| `nosta flow validate` / `nosta flow start` / `nosta flow sync`                 | Creating, validating, and syncing 4-tab ticket and parent/child Flows           |
+| `nosta artifact guide` / `nosta artifact publish`                              | Publishing slotted Flow artifacts (`spec`, `ship`, and raw media in `artifact`) |
+| `nosta run <spec\|implement\|review\|ship\|land_pr\|diagnose\|release_review>` | Executing bundled or custom Nosta YAML workflows                                |
+| `nosta classify-risk` / `nosta time`                                           | Risk classification against `origin/staging` and timed verification checks      |
 
 ## References
 
 Project installs place standards under `.nosta/standards/<name>.md`; global installs place them under `~/.nosta/standards/<name>.md`.
 
-| Document                                | Holds                                                    |
-| --------------------------------------- | -------------------------------------------------------- |
-| `.nosta/standards/council-and-flows.md` | Flows, multi-branch coordination, and risk-tiered gating |
-| `.nosta/standards/spec-and-design.md`   | Alignment and spec practices                             |
-| `.nosta/standards/evidence.md`          | Ship subtab structure and proof standards                |
+| Document                              | Holds                                                                    |
+| ------------------------------------- | ------------------------------------------------------------------------ |
+| `.nosta/standards/flows.md`           | 4-tab Flows, permanent `staging` branch, risk-tiered shipping, releases  |
+| `.nosta/standards/spec-and-design.md` | Single `spec` tab, nested File Tree, and mandatory objective Spec Review |
+| `.nosta/standards/evidence.md`        | Single `ship` tab (`slot: "ship"`) and `ProofBundle` proof standards     |

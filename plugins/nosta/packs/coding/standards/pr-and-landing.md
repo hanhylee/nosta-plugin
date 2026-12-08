@@ -85,14 +85,13 @@ Track PR review notes, CI checks, and mergeability cleanly:
 
 ---
 
-## 5. Merge Preconditions, Stacked PRs, and Teardown
+## 5. Merge Preconditions and Teardown
 
 ### Preconditions Before Merging
 
 1. **Explicit authorization**: Merge only on explicit approval (or when repo `.nosta/risk-zones.yaml` explicitly permits automated merge for the classified tier). Never bypass branch protection with `--admin`.
 2. **Up-to-date & green**: Confirm `state == OPEN`, `draft == false`, `mergeable == MERGEABLE`, `behindBy == 0`, and all required checks passed right before merging.
 3. **Match repo merge method**: Follow the repository's history/policy (`--squash`, `--merge`, or `--rebase`).
-4. **Protect stacked PRs**: Check for open PRs targeting the branch being merged (`gh pr list --base <branch> --state open`). Retarget stacked PRs to `<base>` _before_ deleting the merged branch so GitHub does not auto-close them.
 
 ### Post-Merge Verification & Teardown
 

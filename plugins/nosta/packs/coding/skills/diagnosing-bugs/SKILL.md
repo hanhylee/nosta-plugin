@@ -26,7 +26,7 @@ description: Diagnose bugs, crashes, flaky tests, slow code, CI failures, and er
 7. State the root cause clearly: symptom, observed evidence, exact mechanism (`file:line`), minimal fix at the source, regression test, and out-of-scope items.
 8. Write a failing test that reproduces the exact broken mechanism (avoiding flaky sleeps in favour of condition-based waits), confirm it fails for the right reason, then implement the targeted fix at the source.
 9. Re-run the new test, affected tests, and the original reproduction via `nosta time -- <cmd>` and capture before/after proof via `nosta proof capture` when shipping.
-10. For larger fixes requiring design alignment, publish the diagnosis to the Flow (`nosta artifact publish --json '<json>'`, `slot: "alignment"`) and continue with `speccing-a-ticket`. File unrelated bugs discovered along the way separately.
+10. For larger fixes requiring design review, publish the diagnosis into the Flow's **Spec** tab (`nosta artifact publish --json '<json>'`, `slot: "spec"`) and continue with `speccing-a-ticket`. File unrelated bugs discovered along the way separately.
 
 ### 2. Error triage
 

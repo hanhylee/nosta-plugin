@@ -1,18 +1,33 @@
 name: spec
 version: 1
 workspace: default
-description: Write a concrete, code-grounded spec and publish it for owner approval before implementation.
+description: Ground the ticket in live code, define end-state invariants, a nested File Tree, and a Proof Plan, pass an objective read-only Spec Review, and pause at the single human approval gate.
+defaultTab: overview
+tabs:
+  - id: overview
+    description: Ticket context and problem statement.
+  - id: spec
+    description: Grounded problem, spike evidence, end-state invariants, nested File Tree, and Proof Plan.
+  - id: diff
+    description: Cumulative branch diff against base rendered via difit.
+  - id: ship
+    description: Single-tab verification record using Nosta ProofBundle components, unified review verdict, risk tier, and rollback notes.
 evidence:
   required: true
   artifacts:
     - spec
+  checks:
+    - review_spec
 guards:
   approvalNodes:
     - approve_spec
 steps:
   - id: write_spec
     kind: agent
-    prompt: Draft the implementation spec with concrete file paths, architecture diagrams, and verification plan.
+    prompt: Ground the ticket in live repository code at origin/staging, spike any reported bug or frontend UI change (including UI sandbox screenshots), and publish one clear Spec artifact (slot "spec") with specific nouns, end-state invariants, a nested File Tree (never a File Plan table), and the Proof Plan using existing ProofBundle components.
+  - id: review_spec
+    kind: agent
+    prompt: Run a fresh, read-only, objective Spec Review with zero author chat history at final-reviewer rigor against live repo code. Audit premise and simplicity, every cited file/caller/schema/test/doc, invariant specificity, UI spike presence, File Tree accuracy, and Proof Plan adequacy. Resolve all P1 and P2 findings before advancing.
   - id: approve_spec
     kind: wait
     signal: spec_approved

@@ -50,10 +50,10 @@ Watch for these common false-green traps:
 
 ---
 
-## 4. Independent Test Audits
+## 4. Test Rigor Inside the Unified Ship Review
 
-Run a fresh, read-only test audit alongside code review to inspect added and modified tests in a clean session:
+Test auditing is built directly into the single unified Ship Review (`nosta run review` / `reviewing-code-quality`) rather than run as a separate review pass:
 
-- Focus on tests added or modified by the branch diff (`git diff -U0 <base> -- <file>`).
-- Classify each finding clearly (`Keep`, `Fix`, `Merge`, `Replace`, or `Delete`) with the concrete behaviour risk or false-green flaw.
-- Keep audit recommendations concise and actionable; note pre-existing issues outside the diff separately rather than expanding PR scope.
+- Inspect tests added or modified by the branch diff (`git diff -U0 origin/staging -- <file>`) in the same fresh, read-only session as production code and Ship proof.
+- Flag mock-echoing tests, brittle internal assertions, fixture mirrors, and false-green traps as `P1`/`P2` findings with the concrete behaviour risk and fix (`Keep`, `Fix`, `Merge`, `Replace`, or `Delete`).
+- Note pre-existing test issues outside the diff separately rather than expanding PR scope.

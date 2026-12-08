@@ -9,7 +9,8 @@ Reference guide for clear technical writing, commit messages, Mermaid diagrams, 
 Applies to tickets, specs, PR descriptions, commit messages, and documentation.
 
 - **Lead with the problem and impact**: State what is wrong or needed (with measured numbers or concrete examples where available), what changes, and how it is verified.
-- **Be concrete and specific**: Name exact commands, routes, flags, files, and units (`model call`, `thread`, `query`) rather than vague terms (`thing`, `stuff`, `handling`, `logic`).
+- **Be concrete and specific**: Name exact commands, routes, flags, files, and units (`model call`, `thread`, `query`) rather than vague terms (`thing`, `stuff`, `handling`, `logic`). Always identify what kind of entity every identifier is on first use (for example: "`stale-active-flows` flow", "`in_progress` and `awaiting_verify` states", "`flows` table", "`slot: "ship"` page slot") — never drop bare shorthand without its noun.
+- **Always use a File Tree, never a File Plan table**: Whenever listing changed or planned files in specs, PR descriptions, or Ship artifacts, render one nested `tree` per repository (`├──`/`└──`, `+`/`~`/`-`, one folder per line, plain `#` comments, `<= 120` chars per line, followed by `Data migrations:`).
 - **Keep prose scannable**: Prefer short, direct sentences, clear headings, and compact lists or tables over walls of text. Cut filler phrases that add no information.
 - **Verify claims before writing**: Confirm counts, file paths, behaviours, and measurements against current code or telemetry rather than repeating assumptions from older notes.
 - **Introduce domain symbols plainly**: Explain unfamiliar code or internal terms on first use so a reader without session context can follow.
@@ -51,7 +52,7 @@ When sharing substantial specs, diagnoses, architecture designs, or verification
 - Follow `nosta artifact guide` and publish via `nosta artifact publish --file <path>` (`style: "nosta-editorial"` or `"nosta-diagnostic"`, `guideRead: true`, explicit `slot`).
 - Link evidence claims to primary sources (traces, logs, screenshots, diffs, or permalinks) and include dates/versions for time-sensitive facts.
 - Record measured command durations (`nosta time`) beside verification checks.
-- For ship readiness, sync cumulative `diff` and Flow **Ship** subtabs (`proof`, `rollout`, `code-health`) via `nosta flow sync` and `nosta artifact publish`.
+- For ship readiness, sync cumulative `difit` `diff` (`nosta flow sync`) and publish the single Flow **Ship** tab (`slot: "ship"`, `nosta artifact publish --proof-file <bundle.json>`).
 
 ---
 

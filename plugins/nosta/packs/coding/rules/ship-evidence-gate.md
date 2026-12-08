@@ -1,26 +1,26 @@
 ---
 
 trigger: always_on
-description: Assemble primary ship evidence in Flow Diff and Ship subtabs before asking to ship.
+description: Assemble primary ProofBundle ship evidence on the single Ship tab and pass one unified Ship Review.
 ---
 
-# Assemble clear ship evidence before asking to ship
+# Assemble primary ProofBundle evidence on the single Ship tab
 
-Populate the bound Nosta Flow's **Diff** and **Ship** subtabs (`proof`, `rollout`, `code-health`, `verdict`) with primary evidence matched to blast radius before requesting ship approval.
+Populate the bound Nosta Flow's `diff` (`difit`) and single `ship` tab (`slot: "ship"`) with real `ProofBundle` captures matched to blast radius before shipping to `staging` (or pausing for human approval on a `critical` risk zone).
 
 ## Recommended evidence by change type
 
-| Change type                       | Primary evidence                                                                                                                                              |
-| :-------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Permissions, auth, multi-tenancy  | Live HTTP **Permission Matrix** (`endpoints × roles/states`) proving scoped access plus unauthorized, cross-tenant, unpaid, CSRF, and spoofed-header denials. |
-| Parity and ports                  | Row-by-row **Parity Matrix** (`Match`, `Intentional divergence`, or `Missing` with issue link).                                                               |
-| UI and visual flows               | Before/after screenshots or a short recording of rendered states synced to the Flow.                                                                          |
-| Performance and caching           | Before vs after `p50`/`p95` latency and query-count table plus runtime telemetry proof.                                                                       |
-| Billing, metering, and migrations | Reconciliation math, replay/idempotency proofs, and upgrade/rollback verification.                                                                            |
+| Change type                       | Existing `ProofBundle` / primary evidence                                                                                                                    |
+| :-------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Permissions, auth, multi-tenancy  | `command-trace` exercising a live HTTP **Permission Matrix** (`endpoints × roles/states`) covering scoped access plus `401`/`402`/`403`/CSRF/tenant denials. |
+| Parity and ports                  | `command-trace` or structured **Parity Matrix** (`Match`, `Intentional divergence`, or `Missing` with issue link).                                           |
+| UI and visual flows               | `visual-diff` pairing Approved UI Spike / baseline screenshots against final rendered states (`nosta proof capture-visual`).                                 |
+| Performance and caching           | `latency-benchmark` (`nosta proof capture-bench`) measuring before vs. after `p50`/`p95` latency and query counts.                                           |
+| Billing, metering, and migrations | `schema-diff` (`nosta proof capture-schema`) + `command-trace` proving reconciliation, idempotency, and upgrade/rollback safety.                             |
 
 ## Execution rules
 
-1. Run an independent, fresh-context code review (for example via `nosta run review` or a clean read-only reviewer session) until zero blocking (`P1`/`P2`) findings remain at the pushed `HEAD` (`P3` findings are advisory).
-2. Re-run affected proof after behaviour-changing commits so all evidence matches the pushed `HEAD`.
+1. Run **one unified, fresh read-only Ship Review** (`nosta run review`) checking code quality, test rigor, and Ship proof completeness together until zero blocking (`P1`/`P2`) findings remain at the pushed `HEAD`.
+2. Re-run affected `nosta proof capture*` commands after behavior-changing commits so every proof matches the pushed `HEAD`.
 3. Commit durable regression and matrix tests inside the repository test suite.
-4. Share the clickable Nosta Flow link in the ship message and highlight any post-deploy-only verification checks.
+4. Classify branch risk (`nosta classify-risk --base origin/staging --gate ship`): auto-merge non-critical tiers into `staging` when clean; pause with the clickable Flow URL and highlight post-deploy-only checks when `critical`.

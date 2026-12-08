@@ -41,4 +41,4 @@ Project installs place standards under `.nosta/standards/<name>.md`; global inst
 | -------------------------------------- | -------------------------------------------------------------------- |
 | `.nosta/standards/e2e-architecture.md` | Optional monorepo E2E layer boundaries and core isolation invariants |
 | `.nosta/standards/testing.md`          | Behaviour-first testing and avoiding false-green patterns            |
-| `.nosta/standards/evidence.md`         | Attaching E2E and visual proofs to Ship subtabs                      |
+| `.nosta/standards/evidence.md`         | Attaching E2E and visual proofs to the single `ship` tab             |

@@ -1,20 +1,28 @@
 name: release_review
 version: 1
 workspace: default
-description: Gather primary ship evidence matrices, verify rollout readiness, and pause for release approval.
+description: Assemble the explicit staging-to-main Release PR on the single Ship tab with aggregated child ProofBundle evidence, rollout checks, and human release approval before deploy.
+defaultTab: ship
+tabs:
+  - id: overview
+    description: Release scope, included tickets, and target staging-to-main PR.
+  - id: spec
+    description: Release checklist and scope summary.
+  - id: diff
+    description: Cumulative staging-to-main diff rendered via difit.
+  - id: ship
+    description: Single-tab release verification record aggregating child ProofBundle evidence, rollout checks, live-only gaps, and rollback steps.
 evidence:
   required: true
   artifacts:
-    - proof
-    - rollout
-    - code-health
+    - ship
 guards:
   approvalNodes:
     - approve_release
 steps:
-  - id: collect_evidence
+  - id: collect_release_ship
     kind: agent
-    prompt: Capture fresh non-baseline evidence matrices and rollout checks at HEAD.
+    prompt: Aggregate child flow ProofBundle evidence onto the single Ship tab (slot "ship"), verify release checks and post-deploy verification steps at HEAD against origin/main, and record any live-only gaps and rollback steps.
   - id: approve_release
     kind: wait
     signal: release_approved

@@ -1,6 +1,6 @@
-# Spec, Alignment, and Design Standard
+# Spec and Design Standard
 
-Reference guide for grounding changes in code, aligning on scope and trade-offs, writing clear specs, and reviewing designs before implementation.
+Reference guide for grounding changes in code, writing clear specs inside the single **Spec** tab (`slot: "spec"`), running a mandatory objective Spec Review, and locking approval before implementation.
 
 ---
 
@@ -16,57 +16,53 @@ Before proposing architecture or writing code for non-trivial changes:
 
 ---
 
-## 2. Alignment Before Locking Specs
+## 2. Writing a Clear Spec (`slot: "spec"`)
 
-For complex features, refactors, or multi-part bug fixes, align on the problem and goals before drafting detailed implementation specs:
-
-- **Problem & goal**: State what users experience today (with concrete counts, traces, or reproductions where available) and the target behaviour after the change.
-- **How it works today vs. after**: Use concise diagrams (`sequenceDiagram` or `flowchart`) when call paths, ownership, or state transitions change.
-- **Open questions**: List only genuine product, UX, scope, or trade-off decisions that lack an established default in the codebase. Explain the technical context and trade-offs clearly before asking.
-- **Interactive UI spikes (recommended for major UI work)**: For new screens, complex forms, or layout overhauls, consider building a quick throwaway prototype or preview so layout, states, and edge interactions are agreed before writing production code.
-- **Keep Flow tabs current**: When bound to a Nosta Flow, publish alignment docs (`slot: "alignment"`) and re-sync whenever agreed decisions change.
-
----
-
-## 3. Writing a Clear Spec
+There is no separate `alignment` tab or gate. Problem alignment, open questions, UI spikes, end-state invariants, architecture, file tree, and proof plan all live inside the single **Spec** tab (`slot: "spec"`), which is the **only human approval gate** for the Flow.
 
 Keep specs concise enough to review in a few minutes while leaving zero ambiguity on behaviour, interfaces, or verification.
 
-### Recommended Sections
+### Required Sections
 
-| Section                  | Contents                                                                                            |
-| ------------------------ | --------------------------------------------------------------------------------------------------- |
-| **Problem**              | What is broken or missing, with concrete evidence or user impact                                    |
-| **Goal / End State**     | Plain-language description of what users/callers observe after the change                           |
-| **Design / Diagrams**    | Key architecture, sequence, state, or data diagrams plus any API/schema/type contracts              |
-| **Files & Migrations**   | Expected added/modified/removed files and any schema/data migrations (with rollback notes)          |
-| **Callers & Reuse**      | Affected callers across entry points and existing code/libraries reused                             |
-| **Verification Plan**    | Concrete tests, E2E journeys, evals, or live checks proving both happy paths and failure/edge cases |
-| **Breakdown (if large)** | Ordered incremental PRs/milestones with dependencies when work spans multiple steps or repos        |
+| Section                     | Contents                                                                                                                      |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| **Problem & Context**       | What is broken or missing today, with concrete counts, traces, or reproductions and why it matters                            |
+| **End-State Invariants**    | Plain, testable invariants that must hold after the change (concrete observable outcomes, not vague "decisions")              |
+| **Design & Diagrams**       | Concise Mermaid diagrams (`sequenceDiagram`, `flowchart`, `stateDiagram-v2`, `erDiagram`) and exact API/schema/type contracts |
+| **UI Spike (if frontend)**  | Interactive UI sandbox spike screenshots captured and embedded directly in the Spec before writing production code            |
+| **File Tree & Migrations**  | Nested **File Tree** (`├──`/`└──`, `+`/`~`/`-`, plain `#` comments, `Data migrations:`) — **never a flat File Plan table**    |
+| **Callers & Reuse**         | Every affected caller across entry points and every existing module/component reused                                          |
+| **Proof Plan**              | Concrete tests plus existing `ProofBundle` components (`command-trace`, `visual-diff`, `schema-diff`, `latency-benchmark`)    |
+| **Open Questions (if any)** | Only genuine product, UX, or architectural trade-offs lacking a repo default — resolved before `approve_spec`                 |
 
 ### Spec Quality Checklist
 
-1. **Zero unresolved TBDs**: Decisions affecting contracts, schema, or UX are settled before coding.
-2. **Existing code checked**: Reuses existing utilities, patterns, and library features instead of duplicating them.
-3. **All callers accounted for**: Every route, CLI, worker, or consumer of changed symbols is identified.
-4. **Right storage & layering**: Avoids unnecessary tables, duplicated state, or cross-layer leaks; keeps state machines explicit.
-5. **Clear verification**: Names concrete behaviour tests and non-test proof matched to risk.
-6. **Incremental slices**: Large work splits along independent, verifiable behaviours (each carrying its own tests), not into separate "code PR" and "tests PR".
-7. **Preparatory refactors first**: When changes touch overgrown files or need structural cleanup, land the behaviour-preserving refactor before layering new features.
+1. **Specific nouns everywhere**: Always name what every identifier is on first use (for example: "`stale-active-flows` flow", "`in_progress` and `awaiting_verify` states", "`flows` table", "`/api/pages` route"). Never leave cryptic shorthand unexplained.
+2. **End-state invariants, not vague decisions**: Express settled choices as verifiable invariants of the end state.
+3. **Zero unresolved TBDs**: Decisions affecting contracts, schema, or UX are settled before coding.
+4. **Always File Tree, never File Plan**: Show changed paths as a nested tree with `+` (add), `~` (edit), `-` (delete), plain `#` comments, and a `Data migrations:` line.
+5. **Existing code checked**: Reuses existing utilities, patterns, `difit`, `ProofBundle` components, and library features instead of duplicating them.
+6. **All callers accounted for**: Every route, CLI, worker, or consumer of changed symbols is identified.
+7. **Right storage & layering**: Avoids unnecessary tables, duplicated state, or cross-layer leaks; keeps state machines explicit.
+8. **One issue = one spec = one flow = one PR**: Keep the full issue (code, tests, and proof) in one spec, one Flow (with subflows if complex enough), and one PR — never split by line cap or test cap.
+9. **Clean structure first**: When changes touch overgrown files or need structural cleanup, apply the behaviour-preserving cleanup in earlier commits on the same branch before layering new features.
+10. **Keep `spec` current**: Whenever an agreed decision changes, update the Spec source and re-publish `slot: "spec"` immediately.
 
 ---
 
-## 4. Reviewing Specs Before Build
+## 3. Mandatory Objective Spec Review (`review_spec`)
 
-For significant specs, run a fresh read-only review before implementation:
+Before asking a human to approve the Spec (`approve_spec`), every Spec **must** pass a fresh, read-only, objective **Spec Review** (`review_spec` in `flows/spec.yaml`) with the **same rigor as the final Ship Review (`P1: 0 / P2: 0`)**:
 
-- Audit the spec against the repository's base code (verifying file paths, callers, existing utilities, and missing edge cases).
-- For multi-part plans, audit scope for overbuilding, duplication, and clean slice boundaries before coding.
-- Publish the reviewed spec to the Flow (`nosta artifact publish`, `slot: "spec"`) and confirm explicit approval before starting implementation.
+- **Zero author-chat bias**: Run in a clean read-only context that receives only the Spec artifact and the repository base code (`origin/staging`), never the author's scratchpad or persuasive framing.
+- **Verify against real code**: Confirm every cited file path, symbol, caller, state transition, storage column, and reuse claim directly in the repository.
+- **Check clarity & testability**: Flag unexplained shorthand (missing concrete nouns), non-testable invariants, flat File Plan tables instead of a nested File Tree, missing UI spike screenshots on frontend changes, or a Proof Plan that omits existing `ProofBundle` components.
+- **Check scope & risk**: Flag overbuilding, duplication, boundary leaks, or missing edge/failure cases.
+- **Gate on `P1: 0 / P2: 0`**: Fix every `P1` and in-scope `P2` finding and re-publish `slot: "spec"` before opening `approve_spec` for human sign-off.
 
 ---
 
-## 5. Analytical & Query Tool Design (Optional Pattern)
+## 4. Analytical & Query Tool Design (Optional Pattern)
 
 When designing read/query tools for agents or analytics:
 

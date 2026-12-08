@@ -1,50 +1,50 @@
 name: ship
 version: 1
 workspace: default
-description: Assemble diff and evidence, run final verification, and open a ready PR on explicit owner approval.
+description: Publish the cumulative difit diff and single Ship verification tab, run the unified Ship Review, classify risk against origin/staging, pause for human approval on critical risk zones, and merge into staging.
 defaultTab: overview
 tabs:
   - id: overview
-    description: Ticket body and context.
-  - id: alignment
-    description: Grounded problem statement, trade-offs, and owner decisions.
+    description: Ticket context and problem statement.
   - id: spec
-    description: Architecture, file plan, and verification criteria.
+    description: Grounded problem, spike evidence, end-state invariants, nested File Tree, and Proof Plan.
   - id: diff
-    description: Cumulative branch diff against base.
+    description: Cumulative branch diff against base rendered via difit.
   - id: ship
-    defaultTab: verdict
-    tabs:
-      - id: verdict
-        label: Verdict & Blast Radius
-        description: Readiness verdict, new dependencies, migrations, breaking changes, and deploy steps.
-        required: true
-      - id: proof
-        label: Behavior Proof
-        description: Concrete before/after behavior proof, CLI/eval outputs, and recordings.
-        required: true
-      - id: code-health
-        label: Code Health & Review
-        description: Review pass findings and fixes, open P3s, modularity, and test delta.
-      - id: risks
-        label: Gaps & Risk
-        description: What was not exercised live, rollback plan, and residual risks.
+    description: Single-tab verification record using Nosta ProofBundle components, unified review verdict, risk tier, live-only gaps, and rollback notes.
 evidence:
   required: true
   artifacts:
-    - verdict
-    - proof
+    - ship
   checks:
-    - assemble_evidence
+    - review_ship
+    - classify_risk
 guards:
   approvalNodes:
-    - approve_ship
-  prGateAfter:
-    - approve_ship
+    - approve_critical_ship
 steps:
-  - id: assemble_evidence
+  - id: assemble_ship
     kind: agent
-    prompt: Publish the cumulative diff and Ship subtab artifacts (verdict, proof, code-health, risks) and verify all gates and final review are clean.
-  - id: approve_ship
-    kind: wait
-    signal: ship_approved
+    prompt: Publish the cumulative difit diff and single Ship verification artifact (slot "ship") using existing Nosta ProofBundle components (command-trace, visual-diff, schema-diff, latency-benchmark, spec-diagrams) plus timed gates, live-only gaps, and rollback notes.
+  - id: review_ship
+    kind: agent
+    prompt: Run one fresh, read-only unified Ship Review checking code quality, test rigor, and Ship proof completeness against the approved Spec. Resolve all P1 and P2 findings and confirm behindBy === 0 against origin/staging before advancing.
+  - id: classify_risk
+    kind: command
+    where: local
+    run: nosta classify-risk --base origin/staging --gate ship
+  - id: risk_gate
+    kind: choose
+    value: gate_action
+    cases:
+      auto: []
+    default:
+      - id: approve_critical_ship
+        kind: wait
+        signal: ship_approved
+        what: "Approve critical-risk merge to staging"
+        cause: "Diff matched a critical or hitl risk zone against origin/staging"
+        action: "Inspect the Diff and Ship tabs, then Approve to merge into staging or Reject to keep paused."
+  - id: merge_staging
+    kind: agent
+    prompt: Confirm mergeability === "mergeable", behindBy === 0, and unified Ship Review P1/P2 === 0 at HEAD, then open or merge the PR into staging and mark the bound Flow complete.
