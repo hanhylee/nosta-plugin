@@ -1,6 +1,6 @@
 {
   "name": "nosta",
-  "version": "0.7.13",
+  "version": "0.7.14",
   "description": "Nosta Remote MCP integration, workflow skills, and opt-in user-approved guardrails.",
   "author": {
     "name": "hanhylee"
@@ -8,10 +8,7 @@
   "mcpServers": {
     "nosta": {
       "type": "http",
-      "url": "https://app.nosta.dev/mcp",
-      "headers": {
-        "Authorization": "Bearer ${NOSTA_PLUGIN_TOKEN}"
-      }
+      "url": "https://app.nosta.dev/mcp"
     }
   }
 }

@@ -3,35 +3,37 @@
 Official Nosta Remote MCP manifest, personal workspace setup, and workflow skills for Claude Code and Muse.
 
 ## Quick Start
-Paste this prompt into your coding agent, local or cloud. It installs Nosta, signs in, and checks the connection. The same prompt lives at https://nosta.dev/quickstart.
+Paste this prompt into your coding agent, local or cloud. It installs Nosta, signs in, and checks the connection. The same prompt lives at https://docs.nosta.dev/getting-started/quickstart.
 
 ```text
-Set up Nosta (https://nosta.dev) for me in this session. Do step 1, then only step 2 (Local) or only step 3 (Cloud), never both, then steps 4 and 5.
+Set up Nosta (https://nosta.dev) for this coding agent using OAuth. Use this same sign-in path for local and hosted sessions; do not ask me to create an API key.
 
-1. Work out where you run.
-   - Local: you can write to my home directory and I can open a browser on this machine.
-   - Cloud: an ephemeral container (Claude Code on the web, Codex cloud, CI) where the home directory resets or no browser opens.
+1. Identify this client: Claude Code, Codex, Cursor, Windsurf, OpenCode, Antigravity, or Muse. Check whether a Nosta plugin or MCP connection already exists; reuse it instead of adding a duplicate.
 
-2. Local only: install.
-   a. Run `npx -y @nostadev/mcp init --oauth`. It detects Claude Code, Codex, Cursor, Windsurf, OpenCode, and Antigravity, installs the Nosta skills and rules, and adds the Remote MCP server `nosta` (https://app.nosta.dev/mcp) for every harness except Antigravity. If it reports no harness, run it again with your harness name, for example `npx -y @nostadev/mcp init claude --oauth`.
-   b. Antigravity only: ask me to open Manage MCP Servers, add a remote server named `nosta` with URL https://app.nosta.dev/mcp, and save.
-   c. Sign in to `nosta`. Codex: run `codex mcp login nosta`. OpenCode: run `opencode mcp auth nosta`. Claude Code: ask me to run `/mcp`, pick `nosta`, and choose Authenticate. Cursor, Windsurf, Antigravity: ask me to finish the `nosta` sign-in prompt in the MCP settings.
+2. Install or update Nosta.
+   - In a local session with shell access, run `npx -y @nostadev/mcp init`. This detects installed clients and configures Nosta skills, rules, and the OAuth MCP connection. If detection misses this client, specify its name, for example `npx -y @nostadev/mcp init claude` or `npx -y @nostadev/mcp init antigravity`.
+   - For the Claude Code or Muse native plugin, use the client's plugin installer for `hanhylee/nosta-plugin`, then authenticate its Nosta MCP server.
+   - In a hosted session, configure a remote MCP connection in the host's account or environment settings using https://app.nosta.dev/mcp and OAuth. Claude Code on the web: add Nosta under connectors; from a supported Claude Code terminal, `claude mcp add --web nosta https://app.nosta.dev/mcp` adds that account connector. Install skills separately using the same initializer in a persistent setup script when needed. If this hosted client has no OAuth connector UI, explain the specific limitation; do not silently switch to API keys.
+   - If network access is restricted, allow `nosta.dev`, `docs.nosta.dev`, `app.nosta.dev`, and `registry.npmjs.org`.
 
-3. Cloud only: install.
-   a. Ask me to create a plugin token at https://app.nosta.dev (Settings → API keys) and save it as the environment variable `NOSTA_PLUGIN_TOKEN` in this cloud environment's settings. Never ask me to paste the token in chat, and never write it to a file in the repository.
-   b. If the environment restricts network access, ask me to allow `nosta.dev`, `app.nosta.dev`, and `registry.npmjs.org`.
-   c. Pick your harness name: `claude` for Claude Code on the web, `codex` for Codex cloud. Ask me to add `npx -y @nostadev/mcp init <harness> --token-auth` to the environment's setup script so new sessions start configured.
-   d. Saved environment variables and setup scripts reach new sessions only, so do not run the installer or step 4 in this session. Go to step 5 and tell me to start a new session in this environment and send it: "Run step 4 of https://nosta.dev/quickstart.md".
+3. Sign in to Nosta and approve access in the browser.
+   - Codex: run `codex mcp login nosta`.
+   - OpenCode: run `opencode mcp auth nosta`.
+   - Claude Code: open `/mcp`, select `nosta`, and choose Authenticate. For a web connector, finish sign-in in the account's connector settings.
+   - Cursor, Windsurf, Antigravity, and Muse: select Nosta in the client's MCP settings and finish its OAuth authentication prompt. Antigravity CLI also exposes Authenticate under `/mcp`.
+   Never request an API key, OAuth token, password, or authorization code in chat.
 
-4. Check the connection (Local, or a new Cloud session). Call the `nosta` MCP tool `toolkits_list`. If the tool is not loaded yet, run `curl -s -o /dev/null -w "%{http_code}" https://app.nosta.dev/mcp` (401 means the server is reachable), then tell me the one step that loads it: start a new session in Claude Code, or restart the other clients.
+4. Verify the authenticated connection by calling Nosta's `toolkits_list`. If the connection is not loaded, reload MCP servers or start a new client session and retry. A `401` from an unauthenticated HTTP probe proves reachability only, not successful sign-in. Do not report setup complete until the authenticated tool call succeeds.
 
-5. Reply with at most 5 bullets: where you ran, files you changed, auth mode, check result, and anything I still have to do.
+5. Reply with at most five bullets: client, files changed, OAuth sign-in result, authenticated tool result, and any exact remaining action. If blocked, say where rather than declaring success.
 ```
 
 ## Manual install
-1. Create a plugin token at [app.nosta.dev](https://app.nosta.dev) (**Settings → API keys**).
-2. Save `NOSTA_BACKEND_URL="https://app.nosta.dev"` and `NOSTA_PLUGIN_TOKEN` in your cloud environment's settings, or in your shell profile (`~/.zshrc`, `~/.bashrc`) on a local machine. Never commit the token.
-3. Run `npx -y @nostadev/mcp init` (`--project`, `--pack coding`). Or in Claude Code: `/plugin install nosta --marketplace hanhylee/nosta-plugin`.
+1. Run `npx -y @nostadev/mcp init` (optional `--project`, `--pack coding`). Or install the native plugin from hanhylee/nosta-plugin.
+2. Authenticate Nosta in your client's MCP settings. Codex: `codex mcp login nosta`. OpenCode: `opencode mcp auth nosta`. Claude Code: `/mcp` → Nosta → Authenticate.
+3. Call `toolkits_list` to verify authenticated access. No API key is needed. Hosted sessions use the same OAuth connection through the host's connector settings.
+
+For unattended automation only, explicitly choose `init --token-auth` and provision `NOSTA_PLUGIN_TOKEN` through your secret manager.
 
 ## Surfaces & Links
 - **Remote MCP (`https://app.nosta.dev/mcp`)**: catalog toolkits, `wait_for_flow`, `validate_flow_yaml`.
