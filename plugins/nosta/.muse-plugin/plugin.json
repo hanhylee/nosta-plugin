@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "name": "nosta",
   "displayName": "Nosta",
-  "version": "0.7.11",
+  "version": "0.7.13",
   "description": "Nosta Remote MCP integration, workflow skills, and opt-in user-approved guardrails.",
   "compat": {
     "manifestDir": ".muse-plugin"
