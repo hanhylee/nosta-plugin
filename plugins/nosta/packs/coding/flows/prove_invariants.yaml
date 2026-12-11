@@ -50,12 +50,12 @@ steps:
   - id: verify_counterexamples
     kind: agent
     prompt: >-
-      Run a fresh, read-only independent verification pass against live code for every URGENT,
-      HIGH, and MEDIUM counterexample in counterexamples.md. Re-trace each entry point to sink from
-      scratch, prune any false positive where an upstream or transactional guard already prevents
-      the failure, deduplicate findings that share a single owning invariant boundary, and specify
-      the concrete defensive enforcement and regression proof needed for each verified finding.
-      Record git HEAD SHA, severity counts, verified findings with file:line citations, and pruned
-      items in verified-findings.md, and publish the final summary via sync_flow.
+      Run a targeted read-only verification pass against live code for URGENT and HIGH
+      counterexamples (and any MEDIUM claim with uncertain guards) in counterexamples.md.
+      Prune false positives where an upstream or transactional guard already prevents the failure,
+      deduplicate findings sharing one owning invariant boundary, and specify the concrete defensive
+      enforcement and regression proof needed for each verified finding. Record git HEAD SHA,
+      severity counts, verified findings with file:line citations, and pruned items in
+      verified-findings.md, and publish the final summary via sync_flow.
     outputs:
       - verified-findings.md

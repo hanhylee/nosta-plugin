@@ -1,7 +1,7 @@
 name: spec
 version: 1
 workspace: default
-description: Ground the ticket in live code, define end-state invariants, a nested File Tree, and a Proof Plan, pass an objective read-only Spec Review, and pause at the single human approval gate.
+description: Ground the ticket in live code, define end-state invariants, a nested File Tree, and a Proof Plan, run risk-scoped objective read-only Spec Review (fast-pass on small leaf changes), and pause at the single human approval gate.
 defaultTab: overview
 tabs:
   - id: overview
@@ -27,7 +27,7 @@ steps:
     prompt: Ground the ticket in live repository code at origin/staging, spike any reported bug or frontend UI change (including UI sandbox screenshots), and publish one clear Spec artifact (slot "spec") with specific nouns, end-state invariants, a nested File Tree (never a File Plan table), and the Proof Plan using existing ProofBundle components.
   - id: review_spec
     kind: agent
-    prompt: Run a fresh, read-only, objective Spec Review with zero author chat history at final-reviewer rigor against live repo code. Audit premise and simplicity, every cited file/caller/schema/test/doc, invariant specificity, UI spike presence, File Tree accuracy, and Proof Plan adequacy. Resolve all P1 and P2 findings before advancing.
+    prompt: For medium, critical, or cross-boundary specs (schema, auth, API contracts, multi-file refactors, or UI architecture), run a fresh, read-only, objective Spec Review with zero author chat history against live repo code — auditing premise, simplicity, cited files/callers/schemas, invariant specificity, UI spike presence, File Tree accuracy, and Proof Plan adequacy — and resolve all P1 and P2 findings before advancing. For small, single-surface leaf changes, fast-pass with a concise sanity check and rely on the final unified Ship Review.
   - id: approve_spec
     kind: wait
     signal: spec_approved

@@ -1,5 +1,4 @@
 ---
-
 name: create-risk-zones
 description: Onboard a repository from fail-closed critical/hitl defaults by authoring and verifying a sparse .nosta/risk-zones.yaml policy with named decision-point gates and diff escalators.
 ---

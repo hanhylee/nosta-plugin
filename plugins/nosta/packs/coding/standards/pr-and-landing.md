@@ -28,7 +28,7 @@ Follow the repository's `.github/pull_request_template.md` when present; otherwi
 ### Quality Checks Before Posting
 
 - Describe the **final branch state** cleanly (keep intermediate debug history and review round logs out of the PR body).
-- Verify claims against current code and telemetry (and run a fresh read-only clarity/fact-check pass when desired).
+- Verify every claim against current code and telemetry (no separate PR-body-only reviewer pass; Ship Review covers accuracy).
 - Ensure any linked screenshots or media use durable URLs accessible to reviewers (never localhost or private-network URLs).
 - Open ready PRs only when ready for review/approval; use `--draft` for work in progress.
 

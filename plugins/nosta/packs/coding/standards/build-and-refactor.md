@@ -62,7 +62,7 @@ Use a hill-climb workflow for large migrations with one measurable objective (fo
 1. **Inventory first**: List the sites counted by the objective metric, which existing shared component/utility replaces each, and any genuinely needed additions to shared packages.
 2. **Define a deterministic score command**: One command printing a numeric score (typically targeting `0`), scoped to explicit paths, plus baseline parity captures (tests and/or screenshots for UI states).
 3. **Iterate in small verified steps**: Each step strictly improves the score while preserving 100% feature parity (controls, states, routes, accessibility, and behaviour).
-4. **Verify each step**: Re-run the score command (`nosta time -- <score-cmd>`), capture before/after proof (`nosta proof capture-visual` for UI), and run an independent parity review in a clean read-only session until clean (bounded rounds per step).
+4. **Verify each step and review at completion**: Re-run the score command (`nosta time -- <score-cmd>`), affected tests, and visual parity captures (`nosta proof capture-visual` for UI) on each step; run one unified fresh-context parity and Ship Review at target completion (or mid-refactor only when a step changes a shared contract).
 5. **Avoid scope creep**: Keep unrelated bug fixes and unapproved shared-primitive changes out of the migration; fix pre-existing bugs in separate follow-up PRs.
 
 ---

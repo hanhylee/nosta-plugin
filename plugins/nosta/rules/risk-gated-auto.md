@@ -1,5 +1,4 @@
 ---
-
 trigger: always_on
 description: Classify and ship work to staging through risk-zones tiers, pausing on critical risk zones.
 ---
@@ -10,7 +9,7 @@ Use the repository's `.nosta/risk-zones.yaml` classification when shipping verif
 
 ## Lifecycle
 
-- **1 Human Gate (`spec`):** Ground in live code, pass a fresh read-only objective Spec Review (`P1/P2 = 0`), and confirm explicit owner approval (`Go`) on the `spec` tab before building.
+- **1 Human Gate (`spec`):** Ground in live code, run a fresh read-only objective Spec Review (`P1/P2 = 0`) for `medium`/`critical` or cross-boundary specs (optional on small single-surface `leaf` changes), and confirm explicit owner approval (`Go`) on the `spec` tab before building.
 - **Worktree Build (off `origin/staging`):** Implement on a fresh branch off `origin/staging`, run timed repo gates, and capture `ProofBundle` evidence for the single `ship` tab (`slot: "ship"`).
 - **1 Unified Ship Review (`review`):** One fresh read-only reviewer checks code quality, test rigor, and Ship proof completeness together against the approved Spec.
 

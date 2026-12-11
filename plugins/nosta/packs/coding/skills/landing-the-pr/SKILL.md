@@ -22,7 +22,7 @@ description: Land an open PR cleanly: track CI and review comments, fix root-cau
 2. Triage every open review comment and thread into fix, reply/clarify, or escalate.
 3. Fix valid in-scope findings cleanly — searching the full branch diff for sibling instances of the same defect class rather than patching only one line.
 4. When you disagree with a reviewer suggestion or face a product/behaviour trade-off, escalate clearly to the owner with options and concrete trade-offs instead of silently skipping or complying.
-5. After fixing blocking findings, run repo linters/tests (`nosta time -- <cmd>`) and the single unified Ship Review (`nosta run review` or a fresh read-only reviewer session), then push and update the PR body if behaviour changed.
+5. Only when new commits were pushed to address review findings or conflicts, re-run affected repo linters/tests (`nosta time -- <cmd>`) and the unified Ship Review (`nosta run review`), then update the PR body if behaviour changed.
 6. If a CI check fails, inspect the logs (`gh run view --log-failed`): fix PR-caused failures on the branch; for infra flakes or pre-existing base failures (confirmed on `origin/<base>`), rerun failed jobs once (`gh run rerun --failed`) and report persistent base/infra blockers explicitly.
 7. Confirm all review threads are addressed and required checks are green before moving to merge.
 

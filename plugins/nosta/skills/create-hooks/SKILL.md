@@ -1,5 +1,4 @@
 ---
-
 name: create-hooks
 description: Audit a repository, design high-signal native harness or git hooks across Nosta's five hook categories, obtain explicit user approval, install them cleanly into the chosen harness or repository, and verify them end to end.
 ---

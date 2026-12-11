@@ -17,11 +17,11 @@ description: Assemble the single Flow Ship tab (slot "ship"), classify risk agai
 ### 1. Assemble proof and sync the Flow
 
 0. Read any project-specific extension (`.nosta/skill-steps/shipping-a-flow.md`) first.
-1. Run any final end-state checks or evals at the pushed `HEAD`.
+1. Reuse the passing timed checks and unified Ship Review from `closing-a-node` when `HEAD` has not changed; only re-run gates or review if new commits landed after `closing-a-node`.
 2. Capture primary proof matched to blast radius using Nosta's built-in `ProofBundle` CLI:
    - Run `nosta proof capture` / `nosta proof capture-schema` / `nosta proof capture-bench` for command, schema, or latency proofs.
    - For UI changes, capture before/after screenshots or a short recording using Playwright or browser tools, and attach PNG/WebP pairs via `nosta proof capture-visual --phase <before|after> --key <key> --file <path> --viewport <WxH>` (default `before` ref is `"spec"`).
-3. Draft or update the PR description (`writing-pr-descriptions`, including a nested **File Tree**, never a File Plan table) and confirm the single unified Ship Review (`nosta run review`) has `P1: 0 / P2: 0` at the pushed `HEAD`.
+3. Draft or update the PR description (`writing-pr-descriptions`, including a nested **File Tree**, never a File Plan table). If `HEAD` moved since `closing-a-node`, re-run the unified Ship Review (`nosta run review`) to confirm `P1: 0 / P2: 0` at the pushed `HEAD`.
 4. Classify diff risk against `origin/staging`: `nosta classify-risk --repo <worktree> --base origin/staging --gate ship`.
 5. Sync the cumulative `difit` branch diff, timed check durations, and unified review verdict to the bound Flow (`nosta flow sync --json '<json>'`) and publish the single `ship` tab (`slot: "ship"`, `style: "nosta-diagnostic"`, `guideRead: true`, `--proof-file <bundle.json>`) via `nosta artifact guide` + `nosta artifact publish --json '<json>'`.
 

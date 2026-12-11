@@ -1,16 +1,16 @@
 ---
 
 name: speccing-a-ticket
-description: Design before code: ground in the codebase, draft the Spec in slot "spec" with end-state invariants and a nested File Tree, pass mandatory objective Spec Review (P1/P2 = 0), and confirm human approval before building.
+description: Design before code: ground in the codebase, draft the Spec in slot "spec" with end-state invariants and a nested File Tree, run objective Spec Review on medium/critical or cross-boundary specs (P1/P2 = 0), and confirm human approval before building.
 ---
 
 # Speccing a ticket
 
 ## Covers
 
-- Designing a feature, architecture change, or multi-part bug fix inside the single **Spec** tab (`slot: "spec"`) — there is no separate `alignment` tab or gate.
+- Designing a feature, architecture change, or multi-part bug fix inside the single **Spec** tab (`slot: "spec"`) — skip full spec ceremony for small, single-surface `leaf` fixes where requirements and blast radius are already obvious.
 - Grounding every design claim in actual repository code, callers, and measurements.
-- Running a mandatory, fresh, read-only, objective **Spec Review** (`review_spec`, `P1: 0 / P2: 0` rigor matching the final Ship Reviewer) before asking the human owner to approve (`approve_spec`).
+- Running a fresh, read-only, objective **Spec Review** (`review_spec`, `P1: 0 / P2: 0`) on `medium`/`critical` or cross-boundary specs before asking the human owner to approve (`approve_spec`).
 
 ## Actions
 
@@ -39,12 +39,12 @@ description: Design before code: ground in the codebase, draft the Spec in slot 
 9. Eliminate unresolved TBDs affecting contracts, schema, or UX before requesting approval.
 10. Whenever an agreed decision changes, update the Spec source and re-publish `slot: "spec"` immediately.
 
-### 3. Pass mandatory objective Spec Review (`review_spec`) and request approval (`approve_spec`)
+### 3. Run objective Spec Review (`review_spec`) when warranted and request approval (`approve_spec`)
 
-11. Run a **mandatory, fresh, read-only, objective Spec Review** (`nosta run spec`'s `review_spec` step or an independent read-only reviewer session with zero author-chat bias). The reviewer grades the Spec directly against `origin/staging` with the **same rigor as the final Ship Reviewer (`P1: 0 / P2: 0`)** — verifying real file paths, callers, specific nouns, end-state invariants, nested File Tree, UI spike screenshots, and Proof Plan reuse.
+11. For `medium`/`critical` or cross-boundary specs (schema, auth, API contracts, multi-file refactors, or UI architecture), run a **fresh, read-only, objective Spec Review** (`nosta run spec`'s `review_spec` step or an independent read-only reviewer session with zero author-chat bias). For small, single-surface `leaf` changes, skip the separate reviewer pass and rely on the final unified Ship Review. When `review_spec` runs, it grades the Spec directly against `origin/staging` (`P1: 0 / P2: 0`) — verifying real file paths, callers, specific nouns, end-state invariants, nested File Tree, UI spike screenshots, and Proof Plan reuse.
 12. Fix every valid `P1` and in-scope `P2` finding (re-running Spec Review if blocking findings were fixed) until `P1: 0 / P2: 0`.
 13. Publish the reviewed Spec to the Flow (`nosta artifact guide` → `nosta artifact publish --json '<json>'` with `slot: "spec"`, `style: "nosta-editorial"`, `guideRead: true`, plus `nosta flow sync --json '<json>'`).
-14. Share the Flow link, a concise summary of the design and Spec Review outcome (`P1: 0 · P2: 0`), and ask for explicit approval (`Go`) before starting implementation.
+14. Share the Flow link, a concise summary of the design and Spec Review outcome (when run), and ask for explicit approval (`Go`) before starting implementation.
 
 ## Tools
 
@@ -60,7 +60,7 @@ Project installs place standards under `.nosta/standards/<name>.md`; global inst
 
 | Document                                   | Holds                                                                         |
 | ------------------------------------------ | ----------------------------------------------------------------------------- |
-| `.nosta/standards/spec-and-design.md`      | Grounding, Spec structure, File Tree rule, mandatory objective Spec Review    |
+| `.nosta/standards/spec-and-design.md`      | Grounding, Spec structure, File Tree rule, risk-scoped objective Spec Review  |
 | `.nosta/standards/writing-and-diagrams.md` | Specific nouns, File Tree convention, Mermaid diagrams, and artifact delivery |
 | `.nosta/standards/testing.md`              | Behaviour-first test planning                                                 |
 | `.nosta/standards/diagnosis.md`            | Root-cause reproduction before designing bug fixes                            |

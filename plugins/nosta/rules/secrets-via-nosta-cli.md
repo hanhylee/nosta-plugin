@@ -1,5 +1,4 @@
 ---
-
 trigger: always_on
 description: Access local secrets only through the nosta secret CLI without reading or printing secret files.
 ---

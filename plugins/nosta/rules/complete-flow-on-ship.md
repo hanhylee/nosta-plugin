@@ -1,5 +1,4 @@
 ---
-
 trigger: always_on
 description: Complete the bound Nosta Flow when work finishes.
 ---

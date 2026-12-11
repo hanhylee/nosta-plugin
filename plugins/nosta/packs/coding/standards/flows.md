@@ -19,7 +19,7 @@ Steps and raw Artifacts live in the Flow's docked split-pane drawer, not as extr
 
 - **One issue, one flow, one PR**: Every ticket maps 1:1 to one spec, one Nosta Flow, and one PR. Do not split a ticket into multiple flows or multiple PRs based on line caps, test caps, or arbitrary diff-size limits.
 - **Subflows for complexity**: When an issue is complex enough to benefit from structured decomposition, organize the work as subflows inside the single parent Flow (still landing as one unified PR for the issue).
-- **Flow lifecycle**: Bind the flow early (`nosta flow start` or `nosta artifact publish` with `slot: "spec"`), pass the fresh read-only objective `review_spec` (`P1: 0 / P2: 0`) before human `approve_spec`, keep `spec` updated when decisions change, and sync cumulative `difit` `diff` + the single `ship` tab before shipping.
+- **Flow lifecycle**: Bind the flow early (`nosta flow start` or `nosta artifact publish` with `slot: "spec"`), run fresh read-only objective `review_spec` (`P1: 0 / P2: 0`) before human `approve_spec` for `medium`/`critical` or cross-boundary specs (small single-surface `leaf` changes can fast-pass), keep `spec` updated when decisions change, and sync cumulative `difit` `diff` + the single `ship` tab before shipping.
 - **Pre-ship file check**: Before shipping, review every modified file in the diff and revert any unrelated or unnecessary edits.
 
 ---

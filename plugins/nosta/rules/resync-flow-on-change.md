@@ -1,5 +1,4 @@
 ---
-
 trigger: always_on
 description: Resync flow artifacts immediately when a decision or design changes.
 ---

@@ -1,7 +1,7 @@
 ---
 
 name: writing-pr-descriptions
-description: Write clear conventional PR titles and structured PR bodies with diagnosis, architecture context, verification proof, merge risk, and optional cold-read/fact-check review.
+description: Write clear conventional PR titles and structured PR bodies with diagnosis, architecture context, verification proof, and merge risk.
 ---
 
 # Writing pull request descriptions
@@ -10,7 +10,6 @@ description: Write clear conventional PR titles and structured PR bodies with di
 
 - Writing a concise, reviewer-friendly PR title and description from the branch diff and evidence.
 - Highlighting root cause on bug fixes, schema/data changes, primary verification proof, and merge risk/rollback.
-- Running optional fresh cold-read and fact-check reviews before posting.
 
 ## Actions
 
@@ -25,7 +24,7 @@ description: Write clear conventional PR titles and structured PR bodies with di
    - Use durable, reviewer-accessible links (never private-network or localhost URLs).
 7. Summarize **Merge Risk & Rollback**: call out High/Medium risk surfaces (auth, billing, stored data, hot paths) and whether rollback is a clean revert or needs extra steps.
 8. Keep the PR body focused on the **final branch state** — omit intermediate debugging history, review-round logs, or raw secret values.
-9. Verify every claim against current code and measurements (optionally running a fresh, read-only cold-read and fact-check pass against the checkout to catch unclear phrasing or stale claims) before posting (`gh pr create` / `gh pr edit --body-file`).
+9. Ground every claim in current code and measurements before posting (`gh pr create` / `gh pr edit --body-file`); do not spin up a separate reviewer pass for the PR body alone.
 
 ## Tools
 

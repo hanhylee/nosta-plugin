@@ -1,7 +1,7 @@
 ---
 
 name: hill-climbing-a-refactor
-description: Run a metric-driven refactor in small scored steps with independent parity review per step until target score and feature parity hold.
+description: Run a metric-driven refactor in small scored steps with deterministic score and visual proof per step, then one unified parity review at completion.
 ---
 
 # Hill climbing a refactor
@@ -23,14 +23,13 @@ description: Run a metric-driven refactor in small scored steps with independent
 ### 2. Iterate in verified steps
 
 5. Pick the next step that lowers the score cleanly without mixing unrelated bug fixes or unapproved shared-package changes.
-6. Re-run the score command (`nosta time -- <score-cmd>`) and verify the score strictly improved.
+6. Re-run the score command (`nosta time -- <score-cmd>`) and affected tests to verify the score strictly improved with no regressions.
 7. For UI migrations, capture tip screenshots and attach pairs via `nosta proof capture-visual --phase after --key <state> --file <path> --viewport <WxH>` to check visual and functional parity.
-8. Commit the step and run an independent parity review in a clean, read-only session (`nosta run review` or a fresh read-only reviewer) comparing before/after behaviour and captures against the spec.
-9. Fix any reported parity regressions as commits, re-capture proof/score, and re-run review until clean (escalate to the owner if blocked after bounded rounds).
+8. Commit the step once its score and deterministic checks are green. Only run an intermediate fresh reviewer pass if a step changes a shared contract or cross-app boundary.
 
 ### 3. Finish the refactor
 
-10. When the target score is reached and the final parity review is clean, verify all baseline tests and contracts still pass (`nosta proof capture`) and close out via `closing-a-node`.
+9. When the target score is reached, verify all baseline tests and contracts still pass (`nosta proof capture`) and run one unified parity and Ship Review at completion via `closing-a-node`.
 
 ## Tools
 
@@ -38,7 +37,7 @@ description: Run a metric-driven refactor in small scored steps with independent
 | ---------------------------------------------------- | --------------------------------------------------------------------------- |
 | `nosta time -- <score-cmd>`                          | Measuring the deterministic objective score at baseline and after each step |
 | `nosta proof capture` / `nosta proof capture-visual` | Recording baseline/tip contracts and before/after visual parity pairs       |
-| `nosta run review`                                   | Running a fresh-context parity review on each committed step                |
+| `nosta run review`                                   | Running the unified fresh-context parity and Ship Review at completion      |
 | `nosta artifact publish` / `nosta flow sync`         | Publishing pre-spec inventory and syncing final score/parity proof to Flow  |
 
 ## References
