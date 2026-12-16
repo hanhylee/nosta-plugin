@@ -1,0 +1,20 @@
+{
+  "name": "nosta-plugin",
+  "interface": {
+    "displayName": "Nosta"
+  },
+  "plugins": [
+    {
+      "name": "nosta",
+      "source": {
+        "source": "local",
+        "path": "./plugins/nosta-codex"
+      },
+      "category": "Productivity",
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      }
+    }
+  ]
+}

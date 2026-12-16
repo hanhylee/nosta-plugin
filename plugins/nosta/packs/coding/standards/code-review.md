@@ -6,7 +6,9 @@ Reference guide for the two independent read-only review gates in a Flow — **o
 
 ## 1. Single Unified Ship Review (`nosta run review`)
 
-Post-build review is **one unified, fresh, read-only pass** covering production code, tests, and Ship proof together. Do not split it into separate code-quality, test-audit, and merge-evidence passes.
+After timed gates pass, draft the single Ship dossier. For each round, give one fresh, neutral, read-only reviewer the full base-to-HEAD diff, approved Spec with all references and the raw dossier, including underlying captures and gate output. Exclude author history, steering, prior findings and fix summaries. Review code, tests and proof together.
+
+Derive every applicable evidence category from the Spec, its references and the actual diff. Check completeness and adequacy separately. Inspect raw results for each claim, including failure cases. For UI changes, compare approved and final captures side by side for each matching screen, state, data set and viewport. Inspect layout, typography, controls, navigation, accessibility and interactions. Report missing pairs and unexplained differences.
 
 | Area                               | What to check                                                                                                                             |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -61,21 +63,22 @@ Before introducing a new helper, hook, component, or constant:
 
 ### Finding Severities & Scope (Used by Both Spec Review & Ship Review)
 
-| Severity | Meaning                                                                                                                | Action                                                    |
-| -------- | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| **P1**   | Correctness bug, security/auth/data-loss risk, broken invariant, missing proof on a critical path, or false-green test | Must fix before proceeding (`approve_spec` or `ship`)     |
-| **P2**   | Significant design regression, missing edge-case handling, duplication, brittle test, or maintainability gap           | Fix in scope (or explicitly decline with recorded reason) |
-| **P3**   | Minor polish, optional cleanup, or non-blocking suggestion                                                             | Advisory; fix if cheap or defer                           |
+| Severity | Meaning                                                                                                                | Action                                                |
+| -------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| **P0**   | Critical failure requiring immediate intervention                                                                      | Always block                                          |
+| **P1**   | Correctness bug, security/auth/data-loss risk, broken invariant, missing proof on a critical path, or false-green test | Must fix before proceeding (`approve_spec` or `ship`) |
+| **P2**   | Significant design regression, missing edge case, duplication, brittle test or maintainability gap                     | Apply the gate for the review stage below             |
+| **P3**   | Minor polish, optional cleanup, or non-blocking suggestion                                                             | Advisory; fix if cheap or defer                       |
 
 - **In-scope vs. pre-existing**: Fix defects introduced by the branch (and pre-existing faults directly on the bug's path). File unrelated pre-existing issues separately rather than ballooning the PR.
 - **Verify hypotheticals**: Before adding defensive code for a hypothetical edge case, check whether it can actually occur in the codebase or runtime.
 
 ### Fresh Independent Review
 
-- Run both **Spec Review** (`review_spec`) and **Unified Ship Review** (`nosta run review`) in a clean, read-only session with zero author-chat bias — never self-grade in the authoring/build context.
-- Keep the base ref (`origin/staging`) consistent across rounds so follow-up passes inspect incremental fix commits and verify prior `P1`/`P2` findings are resolved.
-- Keep review rounds bounded (typically 2-3 passes) and let recurring patterns surface in Insights rather than auto-mutating lint rules at the end of a flow.
-- Declining a blocking finding requires explicit owner confirmation and a concrete technical rationale.
+- Use a separate clean session for each Spec Review and each end-of-build review. Never self-grade in the authoring or build session.
+- End-of-build rules apply to every round. P0 and P1 always block. P2 blocks in rounds 1 and 2 only. From round 3 onward, report every P2 as advisory. Missing, stale or insufficient required evidence always blocks, regardless of severity or round.
+- After fixes, rerun timed gates and refresh the dossier. Start a new independent review of the whole build. Verify the passing end-of-build review against the exact HEAD, base, approved Spec and current evidence. Ship and Land PR reuse that result without another reviewer.
+- Spec Review still requires zero open P1/P2 findings and owner approval of the exact revision. Release approval remains separate.
 
 ---
 

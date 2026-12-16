@@ -1,0 +1,125 @@
+name: collect_github
+version: 1
+workspace: growth
+description: Fault-isolated npm package downloads and GitHub repository traction collector ($0 VM starts).
+defaults:
+  where: cloud
+values:
+  npm_package: ""
+  github_repo: ""
+steps:
+  - id: init_github_defaults
+    kind: call
+    call: values.set
+    args:
+      values:
+        gh_ok: "0"
+        gh_http_ok: ""
+        gh_status: "unavailable"
+        gh_summary: ""
+        gh_ref: ""
+        gh_source_kind: ""
+        gh_npm_package: ""
+        gh_npm_start: ""
+        gh_npm_end: ""
+  - id: check_npm_package_configured
+    kind: choose
+    value: npm_package
+    cases:
+      "":
+        - id: check_github_repo_configured
+          kind: choose
+          value: github_repo
+          cases:
+            "":
+              - id: skip_github_unconfigured
+                kind: call
+                call: values.set
+                args:
+                  values:
+                    gh_status: "unavailable"
+          default:
+            - id: mark_source_kind_github
+              kind: call
+              call: values.set
+              args:
+                values:
+                  gh_source_kind: "github"
+            - id: fetch_github_repo
+              kind: call
+              call: http.request
+              retries: 1
+              onError: continue
+              secrets: [GITHUB_GROWTH_TOKEN]
+              args:
+                url: "https://api.github.com/repos/{github_repo}"
+                method: GET
+                headers:
+                  Accept: "application/vnd.github+json"
+                  X-GitHub-Api-Version: "2022-11-28"
+                auth:
+                  secret: GITHUB_GROWTH_TOKEN
+                  scheme: bearer
+                parseJson: true
+                timeoutMs: 8000
+              outputs:
+                gh_http_ok: ok
+                gh_summary: body.stargazers_count
+                gh_ref: body.pushed_at
+    default:
+      - id: mark_source_kind_npm
+        kind: call
+        call: values.set
+        args:
+          values:
+            gh_source_kind: "npm"
+      - id: fetch_npm_downloads
+        kind: call
+        call: http.request
+        retries: 1
+        onError: continue
+        args:
+          url: "https://api.npmjs.org/downloads/point/last-week/{npm_package}"
+          method: GET
+          parseJson: true
+          timeoutMs: 8000
+        outputs:
+          gh_http_ok: ok
+          gh_summary: body.downloads
+          gh_ref: body.end
+          gh_npm_start: body.start
+          gh_npm_end: body.end
+          gh_npm_package: body.package
+  - id: resolve_github_outcome
+    kind: choose
+    value: gh_http_ok
+    cases:
+      "true":
+        - id: check_github_summary
+          kind: choose
+          value: gh_summary
+          cases:
+            "":
+              - id: mark_github_empty_unavailable
+                kind: call
+                call: values.set
+                args:
+                  values:
+                    gh_ok: "0"
+                    gh_status: "unavailable"
+          default:
+            - id: mark_github_ok
+              kind: call
+              call: values.set
+              args:
+                values:
+                  gh_ok: "1"
+                  gh_status: "ok"
+    default:
+      - id: mark_github_unavailable
+        kind: call
+        call: values.set
+        args:
+          values:
+            gh_ok: "0"
+            gh_status: "unavailable"

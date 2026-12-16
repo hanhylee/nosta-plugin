@@ -1,9 +1,9 @@
 # Nosta Plugin
 
-Official Nosta Remote MCP manifest, personal workspace setup, and workflow skills for Claude Code and Muse.
+Nosta Remote MCP for Codex, Gemini CLI, Claude Code and Muse. Claude Code and Muse also include workflow skills.
 
 ## Quick Start
-Paste this prompt into your coding agent, local or cloud. It installs Nosta, signs in, and checks the connection. The same prompt lives at https://docs.nosta.dev/getting-started/quickstart.
+Paste this prompt into your coding agent, local or cloud. It installs Nosta, signs in, and checks the connection. The same prompt lives at https://docs.nosta.dev/getting-started/quickstart/.
 
 ```text
 Set up Nosta (https://nosta.dev) for this coding agent using OAuth. Use this same sign-in path for local and hosted sessions; do not ask me to create an API key.
@@ -35,8 +35,29 @@ Set up Nosta (https://nosta.dev) for this coding agent using OAuth. Use this sam
 
 For unattended automation only, explicitly choose `init --token-auth` and provision `NOSTA_PLUGIN_TOKEN` through your secret manager.
 
+## Native installation
+Choose one installation per client to avoid duplicate MCP connections.
+
+- Codex: run `codex plugin marketplace add hanhylee/nosta-plugin`, then `codex plugin add nosta@nosta-plugin`.
+- Gemini CLI: run `gemini extensions install https://github.com/hanhylee/nosta-plugin`.
+- Claude Code: run `/plugin marketplace add hanhylee/nosta-plugin`, then `/plugin install nosta@nosta-plugin`.
+- Muse: use the native plugin installer with `hanhylee/nosta-plugin`.
+
+Restart the client, complete OAuth for Nosta in its MCP settings and call `toolkits_list` to check access.
+
+## Directory connections
+
+The developer installs above use https://app.nosta.dev/mcp with your workspace permissions. If your host lists Nosta in its directory, sign in with OAuth and check the workspace and access before approving.
+
+- Standard (https://app.nosta.dev/mcp/directory) supports workspace and schedule summaries, artifact access checks, draft creation and edits to never-published drafts. Administrators can also create paused schedules, pause existing schedules and inspect secret names and audit records.
+- Read-only (https://app.nosta.dev/mcp/directory/read-only) shows artifact details, workflow progress and inbox items. Use Nosta to publish, change permissions, manage secret values, run schedules and approve decisions.
+
+Verify either connection by asking for an artifact link, a workflow’s current step or open inbox items. If access expires, reconnect in the host’s settings. For help, email [hello@nosta.dev](mailto:hello@nosta.dev) with your client name and a redacted error. Leave out tokens, keys and private content.
+
+See [Install & Connect](https://docs.nosta.dev/getting-started/install/), [Troubleshooting](https://docs.nosta.dev/reference/faq/) and [Privacy](https://nosta.dev/privacy). Marketplace installation is independent of vendor directory approval.
+
 ## Surfaces & Links
 - **Remote MCP (`https://app.nosta.dev/mcp`)**: catalog toolkits, `wait_for_flow`, `validate_flow_yaml`.
-- **Local CLI (`nosta`)**: `init`, `flow`, `artifact`, `proof`, `run`, `time`, `secret`, `doctor`, `sync`, `classify-risk`, `signal`.
+- **Local CLI (`nosta`)**: `init`, `flow`, `artifact`, `proof`, `run`, `time`, `secret`, `doctor`, `sync`, `signal`.
 - **Hooks**: zero native hooks; author explicitly via `create-hooks`.
 - Console: https://app.nosta.dev · Docs: https://docs.nosta.dev · Site: https://nosta.dev

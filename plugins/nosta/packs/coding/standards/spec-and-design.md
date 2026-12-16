@@ -1,6 +1,6 @@
 # Spec and Design Standard
 
-Reference guide for grounding changes in code, writing clear specs inside the single **Spec** tab (`slot: "spec"`), running risk-scoped objective Spec Review, and locking approval before implementation.
+Reference guide for grounding changes in code, writing clear specs inside the single **Spec** tab (`slot: "spec"`), running independent Spec Review, and locking approval before implementation.
 
 ---
 
@@ -52,7 +52,7 @@ Keep specs concise enough to review in a few minutes while leaving zero ambiguit
 
 ## 3. Objective Spec Review (`review_spec`)
 
-Before asking a human to approve a `medium`/`critical` or cross-boundary Spec (`approve_spec` — touching schema, auth, contracts, multi-file architecture, or user-facing UI), run a fresh, read-only, objective **Spec Review** (`review_spec` in `flows/spec.yaml`) at `P1: 0 / P2: 0` rigor. Small, single-surface `leaf` changes can skip `review_spec` and rely on the single unified Ship Review after implementation.
+Before requesting owner approval (`approve_spec`), obtain an independent, read-only **Spec Review** (`review_spec`) with zero open P1/P2 findings. Repeat review and approval if the spec changes.
 
 - **Zero author-chat bias**: Run in a clean read-only context that receives only the Spec artifact and the repository base code (`origin/staging`), never the author's scratchpad or persuasive framing.
 - **Verify against real code**: Confirm every cited file path, symbol, caller, state transition, storage column, and reuse claim directly in the repository.

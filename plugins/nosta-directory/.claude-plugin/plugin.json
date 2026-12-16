@@ -1,0 +1,9 @@
+{
+  "name": "nosta",
+  "version": "0.7.17",
+  "description": "Read workspace activity, edit drafts and manage paused schedules.",
+  "author": {
+    "name": "hanhylee"
+  },
+  "privacyPolicyUrl": "https://nosta.dev/privacy"
+}

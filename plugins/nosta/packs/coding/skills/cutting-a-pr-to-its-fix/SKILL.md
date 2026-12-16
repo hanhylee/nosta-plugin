@@ -1,47 +1,41 @@
 ---
 
 name: cutting-a-pr-to-its-fix
-description: Trim an open PR to its minimal root-cause fix: drop unrelated hunks and redundant tests, reuse existing repo code, and resolve conflicts or red checks.
+description: Trim open PR to minimal root-cause fix: drop unrelated hunks/tests, reuse code, fix conflicts/checks.
 ---
-
-# Cutting a PR to its minimal fix
 
 ## Covers
 
-- Auditing an overgrown bug-fix PR and trimming it down to the minimal root-cause change.
-- Dropping unrelated refactors, redundant helpers, and disproportionate test churn.
-- Re-verifying the real user-facing reproduction, resolving conflicts, and syncing the clean diff.
+- Trim overgrown bug-fix PR to minimal root-cause fix; verify repro, sync diff.
 
 ## Actions
 
-0. Read any project-specific extension (`.nosta/skill-steps/cutting-a-pr-to-its-fix.md`) first.
-1. Read the repo's `AGENTS.md`, linked ticket, PR body, and full diff against `origin/<base>`.
-2. Merge `origin/<base>` and resolve any conflicts cleanly (`landing-the-pr`).
-3. State the exact root cause (`file:line`) from base code and verify every hunk in the diff directly serves that root cause.
-4. Cut or revert hunks that are unrelated refactors, speculative fallbacks, unreachable branches, or unrequested features — filing useful cut items as separate follow-up tickets.
-5. Search the repo for existing utilities or library calls that can replace newly introduced helpers.
-6. Audit added tests (`testing.md`): keep tests that fail on base for the reported bug and pass on the branch; merge duplicate cases into parametrized tests and reuse existing fixtures.
-7. Run an independent code review (`nosta run review` or a fresh read-only reviewer session) and timed tests and linters (`nosta time -- <cmd>`).
-8. Reproduce the original user-facing fault before/after to verify the fix holds across every affected layer (attaching visual/command proof via `nosta proof capture` / `nosta proof capture-visual` when applicable).
-9. Push the trimmed branch, update the PR description, sync the Flow diff (`nosta flow sync --json '<json>'`), and verify live PR checks and mergeability (`gh pr view` / `gh pr checks`).
+0. Read `.nosta/skill-steps/cutting-a-pr-to-its-fix.md`, `AGENTS.md`, ticket, PR body, diff vs `origin/<base>`.
+1. Merge `origin/<base>`, resolve conflicts (`landing-the-pr`).
+2. State root cause (`file:line`) in base; verify every hunk serves it.
+3. Cut/revert unrelated refactors, speculative fallbacks, unreachable branches, unrequested features (file useful cuts as follow-ups); replace new helpers w/ repo utilities/libs.
+4. Audit added tests (`testing.md`): keep tests failing on base for reported bug & passing on branch; parametrize duplicates; reuse fixtures.
+5. Complete via `closing-a-node` (timed gates, draft Ship dossier, independent full-branch review).
+6. Reproduce user-facing fault before/after across affected layers (attach visual/command proof if applicable).
+7. Push, update PR body, sync Flow diff, verify live checks/mergeability.
 
 ## Tools
 
-| Tool                                                 | Responsible for                                           |
-| ---------------------------------------------------- | --------------------------------------------------------- |
-| `nosta flow sync --json '<json>'`                    | Syncing the trimmed branch diff to the Flow               |
-| `nosta time -- <cmd>`                                | Running timed tests and linters                           |
-| `nosta run review`                                   | Auditing the trimmed diff for quality and residual issues |
-| `gh pr view` / `gh pr checks`                        | Checking live PR checks, review notes, and mergeability   |
-| `nosta proof capture` / `nosta proof capture-visual` | Capturing before/after reproduction proof                 |
+| Tool                                                 | For                         |
+| ---------------------------------------------------- | --------------------------- |
+| `nosta flow sync --json '<json>'`                    | Sync diff                   |
+| `nosta time -- <cmd>`                                | Timed gates                 |
+| `nosta run review`                                   | Audit diff                  |
+| `gh pr view` / `gh pr checks`                        | Checks/reviews/mergeability |
+| `nosta proof capture` / `nosta proof capture-visual` | Repro proof                 |
 
 ## References
 
-Project installs place standards under `.nosta/standards/<name>.md`; global installs place them under `~/.nosta/standards/<name>.md`.
+Proj `.nosta/standards/<name>.md`; global `~/.nosta/standards/<name>.md`.
 
-| Document                             | Holds                                                 |
-| ------------------------------------ | ----------------------------------------------------- |
-| `.nosta/standards/pr-and-landing.md` | Minimal PR trimming checklist and conflict resolution |
-| `.nosta/standards/diagnosis.md`      | Root-cause verification and sibling caller checks     |
-| `.nosta/standards/testing.md`        | Smallest behaviour-proving tests                      |
-| `.nosta/standards/evidence.md`       | Primary reproduction proof                            |
+| Doc                                  | Holds                |
+| ------------------------------------ | -------------------- |
+| `.nosta/standards/pr-and-landing.md` | Trimming, conflicts  |
+| `.nosta/standards/diagnosis.md`      | Root cause, siblings |
+| `.nosta/standards/testing.md`        | Minimal tests        |
+| `.nosta/standards/evidence.md`       | Repro proof          |

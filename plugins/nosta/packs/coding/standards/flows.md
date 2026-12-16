@@ -1,6 +1,6 @@
-# Flows, Risk-Tiered Shipping, and Escalation Standard
+# Flows, Staging Merges, and Escalation
 
-Reference guide for ticket flows (`nosta flow`), the permanent `staging` → `main` branch model, risk-tiered shipping (`nosta classify-risk`), and clear recommendation hygiene.
+This guide covers ticket Flows, automatic staging merges, release approval and escalation.
 
 ---
 
@@ -8,31 +8,35 @@ Reference guide for ticket flows (`nosta flow`), the permanent `staging` → `ma
 
 A Nosta Flow tracks one issue end to end across **four flat tabs**:
 
-| Tab (`slot`)   | Purpose                                                                                                                                                                                                                                                     |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **`overview`** | Status, objective, PR/branch links, and timeline                                                                                                                                                                                                            |
-| **`spec`**     | Problem, end-state invariants, diagrams, UI spike screenshots (when frontend changes), nested File Tree, and Proof Plan — the **only human approval gate** (`write_spec` → objective `review_spec` → `approve_spec`)                                        |
-| **`diff`**     | Cumulative code diff rendered via **`difit`** (`parseUnifiedDiffToDifit`)                                                                                                                                                                                   |
-| **`ship`**     | Single verification record (`slot: "ship"`): existing `ProofBundle` components (`command-trace`, `visual-diff`, `schema-diff`, `latency-benchmark`, `spec-diagrams`), timed gates, unified review verdict, `classify-risk` tier, and rollout/rollback notes |
+| Tab (`slot`)   | Purpose                                                                                                                                                                                                                                                       |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`overview`** | Status, objective, PR/branch links, and timeline                                                                                                                                                                                                              |
+| **`spec`**     | Problem, end-state invariants, diagrams, UI spike screenshots (when frontend changes), nested File Tree, and Proof Plan — the **only human approval gate** (`write_spec` → objective `review_spec` → `approve_spec`)                                          |
+| **`diff`**     | Cumulative code diff rendered via **`difit`** (`parseUnifiedDiffToDifit`)                                                                                                                                                                                     |
+| **`ship`**     | Single verification record (`slot: "ship"`): existing `ProofBundle` components (`command-trace`, `visual-diff`, `schema-diff`, `latency-benchmark`, `spec-diagrams`), timed gates, unified review verdict, verified head and base, and rollout/rollback notes |
 
 Steps and raw Artifacts live in the Flow's docked split-pane drawer, not as extra top-level tabs.
 
 - **One issue, one flow, one PR**: Every ticket maps 1:1 to one spec, one Nosta Flow, and one PR. Do not split a ticket into multiple flows or multiple PRs based on line caps, test caps, or arbitrary diff-size limits.
 - **Subflows for complexity**: When an issue is complex enough to benefit from structured decomposition, organize the work as subflows inside the single parent Flow (still landing as one unified PR for the issue).
-- **Flow lifecycle**: Bind the flow early (`nosta flow start` or `nosta artifact publish` with `slot: "spec"`), run fresh read-only objective `review_spec` (`P1: 0 / P2: 0`) before human `approve_spec` for `medium`/`critical` or cross-boundary specs (small single-surface `leaf` changes can fast-pass), keep `spec` updated when decisions change, and sync cumulative `difit` `diff` + the single `ship` tab before shipping.
+- **Flow lifecycle**: Bind the flow early (`nosta flow start` or `nosta artifact publish` with `slot: "spec"`), run fresh read-only objective `review_spec` (`P1: 0 / P2: 0`) before human `approve_spec`, keep `spec` updated when decisions change, and sync cumulative `difit` `diff` + the single `ship` tab before shipping.
 - **Pre-ship file check**: Before shipping, review every modified file in the diff and revert any unrelated or unnecessary edits.
 
 ---
 
-## 2. Permanent `staging` Branch & Risk-Tiered Shipping (`nosta classify-risk`)
+## 2. Automatic staging merges
 
 Every ticket branches off `origin/staging` and opens its PR against **`staging`**. `ship` is a verification record, not an unconditional human gate.
 
-Repos using `.nosta/risk-zones.yaml` classify branch diffs into risk tiers via `nosta classify-risk --repo <dir> --base origin/staging --gate ship`:
+Only auto-merge authorized deliveries to `staging`. Honor explicit custom approvals and branch protection. Promotion to `main` and production deployment require explicit owner approval through `release_review`.
 
-- **`leaf`**: Low-blast-radius changes (for example tests or isolated docs). Once timed gates and the single unified Ship Review pass (`P1: 0 / P2: 0`), auto-merge into `staging`.
-- **`medium`**: Moderate-risk code changes. Once timed gates, primary `ProofBundle` evidence, and the single unified Ship Review pass (`P1: 0 / P2: 0`), auto-merge into `staging`.
-- **`critical` (`hitl`)**: High-blast-radius or sensitive changes (auth, billing, schema, core config, or unconfigured repos that fail closed to `critical`). Always **pause** and require explicit human approval before merging into `staging`.
+Verify the passing end-of-build review against the exact HEAD, base, approved Spec and current evidence. Ship and Land PR reuse that result without another reviewer. Verify the PR is open, ready, targets `staging`, matches the reviewed HEAD, is mergeable with `behindBy === 0`, has no unresolved reviews and has passed all required checks. Stop on failed, pending, unknown or stale results.
+
+If HEAD or the base changes, refresh proof, rerun timed checks and independent review, and verify the new pair before merging. Squash-merge with the verified head SHA as a precondition. Confirm the merge commit landed on `staging` before completing the Flow or removing the worktree.
+
+### Custom approvals
+
+Replace `extends: gate` with explicit steps. Remove calls to the retired classifier and references to its outputs. Use `wait` for a decision, `signal` to deliver it and `choose` to continue only on approval. Validate before running. Existing custom files stay unchanged.
 
 ### Releasing `staging` → `main`
 

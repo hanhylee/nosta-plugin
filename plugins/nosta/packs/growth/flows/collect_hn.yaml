@@ -1,0 +1,139 @@
+name: collect_hn
+version: 1
+workspace: growth
+description: Fault-isolated Hacker News topic collector via Algolia HN Search API ($0 VM starts).
+defaults:
+  where: cloud
+values:
+  hn_query: ""
+  hn_min_points: "20"
+steps:
+  - id: init_hn_defaults
+    kind: call
+    call: values.set
+    args:
+      values:
+        hn_ok: "0"
+        hn_http_ok: ""
+        hn_status: "unavailable"
+        hn_summary: ""
+        hn_ref: ""
+        hn_item_0_id: ""
+        hn_item_0_title: ""
+        hn_item_0_points: ""
+        hn_item_0_comments: ""
+        hn_item_0_created: ""
+        hn_item_0_url: ""
+        hn_item_1_id: ""
+        hn_item_1_title: ""
+        hn_item_1_points: ""
+        hn_item_1_comments: ""
+        hn_item_1_created: ""
+        hn_item_1_url: ""
+        hn_item_2_id: ""
+        hn_item_2_title: ""
+        hn_item_2_points: ""
+        hn_item_2_comments: ""
+        hn_item_2_created: ""
+        hn_item_2_url: ""
+  - id: resolve_hn_min_points
+    kind: choose
+    value: hn_min_points
+    cases:
+      "":
+        - id: default_hn_min_points
+          kind: call
+          call: values.set
+          args:
+            values:
+              hn_min_points: "20"
+    default:
+      - id: keep_hn_min_points
+        kind: call
+        call: values.set
+        args:
+          values:
+            hn_min_points: "{hn_min_points}"
+  - id: check_hn_query_configured
+    kind: choose
+    value: hn_query
+    cases:
+      "":
+        - id: skip_hn_unconfigured
+          kind: call
+          call: values.set
+          args:
+            values:
+              hn_ok: "0"
+              hn_status: "unavailable"
+    default:
+      - id: fetch_hn_algolia_stories
+        kind: call
+        call: http.request
+        retries: 1
+        onError: continue
+        args:
+          url: "https://hn.algolia.com/api/v1/search_by_date"
+          method: GET
+          query:
+            query: "{hn_query}"
+            tags: "story"
+            numericFilters: "points>{hn_min_points}"
+            hitsPerPage: 3
+          parseJson: true
+          timeoutMs: 8000
+        outputs:
+          hn_http_ok: ok
+          hn_summary: body.hits.0.title
+          hn_ref: body.hits.0.objectID
+          hn_item_0_id: body.hits.0.objectID
+          hn_item_0_title: body.hits.0.title
+          hn_item_0_points: body.hits.0.points
+          hn_item_0_comments: body.hits.0.num_comments
+          hn_item_0_created: body.hits.0.created_at
+          hn_item_0_url: body.hits.0.url
+          hn_item_1_id: body.hits.1.objectID
+          hn_item_1_title: body.hits.1.title
+          hn_item_1_points: body.hits.1.points
+          hn_item_1_comments: body.hits.1.num_comments
+          hn_item_1_created: body.hits.1.created_at
+          hn_item_1_url: body.hits.1.url
+          hn_item_2_id: body.hits.2.objectID
+          hn_item_2_title: body.hits.2.title
+          hn_item_2_points: body.hits.2.points
+          hn_item_2_comments: body.hits.2.num_comments
+          hn_item_2_created: body.hits.2.created_at
+          hn_item_2_url: body.hits.2.url
+  - id: resolve_hn_outcome
+    kind: choose
+    value: hn_http_ok
+    cases:
+      "true":
+        - id: check_hn_summary
+          kind: choose
+          value: hn_summary
+          cases:
+            "":
+              - id: mark_hn_empty_unavailable
+                kind: call
+                call: values.set
+                args:
+                  values:
+                    hn_ok: "0"
+                    hn_status: "unavailable"
+          default:
+            - id: mark_hn_ok
+              kind: call
+              call: values.set
+              args:
+                values:
+                  hn_ok: "1"
+                  hn_status: "ok"
+    default:
+      - id: mark_hn_unavailable
+        kind: call
+        call: values.set
+        args:
+          values:
+            hn_ok: "0"
+            hn_status: "unavailable"
