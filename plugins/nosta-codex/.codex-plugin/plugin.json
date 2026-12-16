@@ -1,0 +1,29 @@
+{
+  "name": "nosta",
+  "version": "0.7.17",
+  "description": "Manage Living Artifacts, workflows and inbox decisions through Nosta Remote MCP.",
+  "author": {
+    "name": "hanhylee"
+  },
+  "homepage": "https://nosta.dev",
+  "repository": "https://github.com/hanhylee/nosta-plugin",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Nosta",
+    "shortDescription": "Track workflows and drafts",
+    "longDescription": "Create and update Living Artifacts, check workflow progress and review pending decisions in your connected Nosta workspace.",
+    "developerName": "Nosta",
+    "category": "Productivity",
+    "capabilities": [
+      "Track workflows",
+      "Manage Living Artifacts",
+      "Review inbox decisions"
+    ],
+    "websiteURL": "https://nosta.dev",
+    "supportURL": "https://docs.nosta.dev/reference/faq/",
+    "privacyPolicyURL": "https://nosta.dev/privacy",
+    "termsOfServiceURL": "https://nosta.dev/terms",
+    "logo": "./assets/nosta.png",
+    "composerIcon": "./assets/nosta.png"
+  }
+}

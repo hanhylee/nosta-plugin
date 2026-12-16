@@ -10,9 +10,9 @@ A reviewer should be able to assess safety from the single **Ship** tab (`slot: 
 
 - **Use existing `ProofBundle` components inside one `ship` tab**: Do not invent custom proof chrome or split evidence across `proof`/`rollout`/`code-health`/`verdict` subtabs. Assemble primary runtime proof with `nosta proof capture|capture-visual|capture-schema|capture-bench` (`command-trace`, `visual-diff`, `schema-diff`, `latency-benchmark`, plus auto-carried `spec-diagrams`) and publish to `slot: "ship"` (legacy `slot: "proof"` remains readable for historical flows).
 - **Match proof to blast radius**:
-  - **High risk** (auth, permissions, billing, stored data, core request hot paths): End-to-end or live boundary proof covering both positive and negative cases.
-  - **Medium risk** (single feature, CLI command, tool, or non-global route): Live trace, E2E test, or command capture exercising the changed path.
-  - **Low risk** (copy, minor layout, isolated additive helpers): Code read and standard timed checks.
+  - **Sensitive boundaries** (auth, permissions, billing, stored data, core request hot paths): End-to-end or live boundary proof covering both positive and negative cases.
+  - **Feature changes** (single feature, CLI command, tool, or non-global route): Live trace, E2E test, or command capture exercising the changed path.
+  - **Isolated edits** (copy, minor layout, isolated additive helpers): Code read and standard timed checks.
 - **Keep proof fresh**: Re-run affected proofs after behaviour-changing commits so evidence matches the pushed `HEAD`.
 - **Be honest about live-only gaps**: List any checks that can only run post-deploy under **Unverified Pre-Deploy Items** with exact post-deploy verification commands.
 - **Sync to the Flow**: Sync cumulative `difit` `diff` (`nosta flow sync`) and publish the single `ship` tab (`nosta artifact publish --slot ship --proof-file <bundle.json>`).
@@ -43,7 +43,7 @@ Commit durable matrix tests (Permission, Parity, Reconciliation) inside the repo
 
 Everything needed to audit a merge into `staging` (or a `staging` → `main` release) lives on **one flat `ship` tab** (`slot: "ship"`):
 
-1. **Unified Ship Review & Risk Verdict**: `Open: P1 0 · P2 0 · P3 <n>`, reviewer model, `HEAD` SHA, and `nosta classify-risk --base origin/staging --gate ship` tier (`leaf`/`medium` auto-ship to `staging`; `critical` pauses for human approval).
+1. **Unified Ship Review** — Draft the dossier before review. Append the verdict, round, actual P0–P3 counts including advisory findings, reviewer model, verified HEAD and base SHAs and check results afterward.
 2. **Primary `ProofBundle` Proof**: Rendered via Nosta's built-in proof components (`command-trace`, `visual-diff`, `schema-diff`, `latency-benchmark`, plus auto-carried `spec-diagrams`) matching the Proof Plan in the Spec.
 3. **Timed Baseline Gates**: Compact table of required lint, typecheck, and test commands with measured wall-clock durations (`nosta time`).
 4. **File Tree, Rollout & Unverified Pre-Deploy Items**: Nested File Tree (`+`/`~`/`-`, `Data migrations:`), rollback steps, and any post-deploy checks that could not run locally.
@@ -55,15 +55,15 @@ Everything needed to audit a merge into `staging` (or a `staging` → `main` rel
 Blast-radius and proof freshness are audited inside the single unified Ship Review (`nosta run review`) rather than a separate review pass:
 
 1. **Discover real blast radius from code**: Trace changed functions, routes, schemas, shared constants, middleware, and config flags across callers and sibling repos (`git grep`).
-2. **Verify proof freshness**: Confirm each `ProofBundle` item actually traversed the changed code path at or equivalent to the current `HEAD` (flag stale captures and unverified claims as `P1`/`P2`).
+2. Derive every applicable evidence category from the Spec, its references and the actual diff. Check completeness and adequacy separately. Inspect raw results for each claim, including failure cases. For UI changes, compare approved and final captures side by side for each matching screen, state, data set and viewport. Inspect layout, typography, controls, navigation, accessibility and interactions. Report missing pairs and unexplained differences. Verify each capture exercised the changed path at the reviewed HEAD.
 3. **Probe real boundaries**: For high-risk boundaries (installs, egress, auth, local hooks, non-interactive CLIs, fail-closed parsers), require live boundary probes over mocked unit tests.
-4. **Return clear verdict**: Include proof coverage in the unified verdict (`P1: 0 / P2: 0` when every High/Medium surface has valid fresh proof; otherwise list each unproved surface and the minimal proof that closes it).
+4. Inspect all dossier panels, including collapsed content, and trace claims to accessible raw captures. Distinguish simulated checks from live results. Cover requirements, correctness, security, tests and rollback in every review. Justify exclusions for any other category. Cite each gap and the evidence needed to close it. P0 and P1 always block. P2 blocks in rounds 1 and 2 only. From round 3 onward, report every P2 as advisory. Missing, stale or insufficient required evidence always blocks, regardless of severity or round.
 
 ---
 
 ## 5. Pre-Ship Readiness Dimensions
 
-Before shipping a branch to `staging` (or approving a `critical` PR / `staging` → `main` release), evaluate these four dimensions:
+Before merging into `staging` or approving a `staging` → `main` release, evaluate these four dimensions.
 
 | Dimension   | Focus areas                                                                                                                              |
 | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -72,6 +72,6 @@ Before shipping a branch to `staging` (or approving a `critical` PR / `staging` 
 | **`risk`**  | Blast radius, regression isolation across callers and failure modes, fresh non-test proof matching `HEAD`, safe rollout/rollback         |
 | **`data`**  | Schema/storage discipline, query efficiency and indexing, measured latency/caps, deterministic-first automation, billing/metering safety |
 
-- **Ready to ship**: Zero `P1` and zero in-scope `P2` findings; proof is fresh and verified. (`leaf`/`medium` auto-merges into `staging`; `critical` pauses for human approval.)
-- **Needs iteration**: Actionable `P1`/`P2` findings with concrete `file:line` or proof citations and fixes.
+- **Ready for staging** — Verify the passing end-of-build review against the exact HEAD, base, approved Spec and current evidence. Ship and Land PR reuse that result without another reviewer. Verify the PR is open, ready, targets `staging`, matches the reviewed HEAD, is mergeable with `behindBy === 0`, has no unresolved reviews and has passed all required checks. Stop on failed, pending, unknown or stale results.
+- **Needs iteration** — Cite blocking findings by file and line or proof item. After fixes, refresh gates and proof and independently review the whole build again.
 - **Needs human decision**: Genuine design trade-off requiring owner judgment.

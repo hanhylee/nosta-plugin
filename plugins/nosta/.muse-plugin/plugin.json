@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "name": "nosta",
   "displayName": "Nosta",
-  "version": "0.7.14",
+  "version": "0.7.17",
   "description": "Nosta Remote MCP integration, workflow skills, and opt-in user-approved guardrails.",
   "compat": {
     "manifestDir": ".muse-plugin"
@@ -32,11 +32,6 @@
       {
         "id": "create-hooks",
         "path": "skills/create-hooks/SKILL.md",
-        "enabledDefault": true
-      },
-      {
-        "id": "create-risk-zones",
-        "path": "skills/create-risk-zones/SKILL.md",
         "enabledDefault": true
       }
     ],

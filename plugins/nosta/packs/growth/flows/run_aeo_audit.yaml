@@ -1,0 +1,4562 @@
+name: run_aeo_audit
+version: 1
+workspace: growth
+description:
+  Run 10 fixed non-branded AEO questions individually across OpenRouter grounded models (openai/gpt-4o-mini:online and
+  google/gemini-3.5-flash-lite:online), enforcing typed response envelopes, error rejection, url_citation grounding
+  flags, and honest per-engine probe counts persisted strictly to artifacts.db_op.
+defaults:
+  where: cloud
+values:
+  growth_artifact_id: art_growth_os
+  brand_name: ""
+  site_url: ""
+  week_date: ""
+  aeo_q1: How do engineering teams enforce human approval gates on autonomous AI workflows?
+  aeo_q2: How do you run scheduled AI agents safely without exposing production credentials?
+  aeo_q3: What is the best way to capture reproducible proof and visual diffs from agent pull requests?
+  aeo_q4: How can small teams host interactive internal dashboards backed by managed D1?
+  aeo_q5: How do you prevent automated agent retries from causing duplicate side effects?
+  aeo_q6: What workflow pattern isolates partial API failures during daily telemetry collection?
+  aeo_q7: How should teams share interactive reports with clients without leaking private tokens?
+  aeo_q8: How do you enforce least-privilege network host allowlists for cloud coding agents?
+  aeo_q9: What is the cleanest pattern for parallel data collection with serialized database writes?
+  aeo_q10: How do engineering leaders audit agent-generated code changes before staging merges?
+steps:
+  - id: resolve_aeo_week_date
+    kind: choose
+    value: week_date
+    cases:
+      "":
+        - id: default_aeo_week_date
+          kind: call
+          call: values.set
+          args:
+            values:
+              week_date: "{today_utc}"
+    default:
+      - id: keep_aeo_week_date
+        kind: call
+        call: values.set
+        args:
+          values:
+            week_date: "{week_date}"
+  - id: resolve_aeo_referer
+    kind: choose
+    value: site_url
+    cases:
+      "":
+        - id: default_aeo_referer
+          kind: call
+          call: values.set
+          args:
+            values:
+              aeo_referer: "https://app.nosta.dev"
+    default:
+      - id: keep_aeo_referer
+        kind: call
+        call: values.set
+        args:
+          values:
+            aeo_referer: "{site_url}"
+  - id: init_aeo_defaults
+    kind: call
+    call: values.set
+    args:
+      values:
+        openai_ok_count: "0"
+        openai_failed_count: "10"
+        openai_status: unavailable
+        openai_model: ""
+        gemini_ok_count: "0"
+        gemini_failed_count: "10"
+        gemini_status: unavailable
+        gemini_model: ""
+        openai_q1_http_ok: ""
+        openai_q1_ok: "false"
+        openai_q1_error: ""
+        openai_q1_model: ""
+        openai_q1_citation_url: ""
+        openai_q1_citation_url_2: ""
+        openai_q1_citation_url_3: ""
+        openai_q1_content: ""
+        openai_q1_grounded: "false"
+        openai_q2_http_ok: ""
+        openai_q2_ok: "false"
+        openai_q2_error: ""
+        openai_q2_model: ""
+        openai_q2_citation_url: ""
+        openai_q2_citation_url_2: ""
+        openai_q2_citation_url_3: ""
+        openai_q2_content: ""
+        openai_q2_grounded: "false"
+        openai_q3_http_ok: ""
+        openai_q3_ok: "false"
+        openai_q3_error: ""
+        openai_q3_model: ""
+        openai_q3_citation_url: ""
+        openai_q3_citation_url_2: ""
+        openai_q3_citation_url_3: ""
+        openai_q3_content: ""
+        openai_q3_grounded: "false"
+        openai_q4_http_ok: ""
+        openai_q4_ok: "false"
+        openai_q4_error: ""
+        openai_q4_model: ""
+        openai_q4_citation_url: ""
+        openai_q4_citation_url_2: ""
+        openai_q4_citation_url_3: ""
+        openai_q4_content: ""
+        openai_q4_grounded: "false"
+        openai_q5_http_ok: ""
+        openai_q5_ok: "false"
+        openai_q5_error: ""
+        openai_q5_model: ""
+        openai_q5_citation_url: ""
+        openai_q5_citation_url_2: ""
+        openai_q5_citation_url_3: ""
+        openai_q5_content: ""
+        openai_q5_grounded: "false"
+        openai_q6_http_ok: ""
+        openai_q6_ok: "false"
+        openai_q6_error: ""
+        openai_q6_model: ""
+        openai_q6_citation_url: ""
+        openai_q6_citation_url_2: ""
+        openai_q6_citation_url_3: ""
+        openai_q6_content: ""
+        openai_q6_grounded: "false"
+        openai_q7_http_ok: ""
+        openai_q7_ok: "false"
+        openai_q7_error: ""
+        openai_q7_model: ""
+        openai_q7_citation_url: ""
+        openai_q7_citation_url_2: ""
+        openai_q7_citation_url_3: ""
+        openai_q7_content: ""
+        openai_q7_grounded: "false"
+        openai_q8_http_ok: ""
+        openai_q8_ok: "false"
+        openai_q8_error: ""
+        openai_q8_model: ""
+        openai_q8_citation_url: ""
+        openai_q8_citation_url_2: ""
+        openai_q8_citation_url_3: ""
+        openai_q8_content: ""
+        openai_q8_grounded: "false"
+        openai_q9_http_ok: ""
+        openai_q9_ok: "false"
+        openai_q9_error: ""
+        openai_q9_model: ""
+        openai_q9_citation_url: ""
+        openai_q9_citation_url_2: ""
+        openai_q9_citation_url_3: ""
+        openai_q9_content: ""
+        openai_q9_grounded: "false"
+        openai_q10_http_ok: ""
+        openai_q10_ok: "false"
+        openai_q10_error: ""
+        openai_q10_model: ""
+        openai_q10_citation_url: ""
+        openai_q10_citation_url_2: ""
+        openai_q10_citation_url_3: ""
+        openai_q10_content: ""
+        openai_q10_grounded: "false"
+        gemini_q1_http_ok: ""
+        gemini_q1_ok: "false"
+        gemini_q1_error: ""
+        gemini_q1_model: ""
+        gemini_q1_citation_url: ""
+        gemini_q1_citation_url_2: ""
+        gemini_q1_citation_url_3: ""
+        gemini_q1_content: ""
+        gemini_q1_grounded: "false"
+        gemini_q2_http_ok: ""
+        gemini_q2_ok: "false"
+        gemini_q2_error: ""
+        gemini_q2_model: ""
+        gemini_q2_citation_url: ""
+        gemini_q2_citation_url_2: ""
+        gemini_q2_citation_url_3: ""
+        gemini_q2_content: ""
+        gemini_q2_grounded: "false"
+        gemini_q3_http_ok: ""
+        gemini_q3_ok: "false"
+        gemini_q3_error: ""
+        gemini_q3_model: ""
+        gemini_q3_citation_url: ""
+        gemini_q3_citation_url_2: ""
+        gemini_q3_citation_url_3: ""
+        gemini_q3_content: ""
+        gemini_q3_grounded: "false"
+        gemini_q4_http_ok: ""
+        gemini_q4_ok: "false"
+        gemini_q4_error: ""
+        gemini_q4_model: ""
+        gemini_q4_citation_url: ""
+        gemini_q4_citation_url_2: ""
+        gemini_q4_citation_url_3: ""
+        gemini_q4_content: ""
+        gemini_q4_grounded: "false"
+        gemini_q5_http_ok: ""
+        gemini_q5_ok: "false"
+        gemini_q5_error: ""
+        gemini_q5_model: ""
+        gemini_q5_citation_url: ""
+        gemini_q5_citation_url_2: ""
+        gemini_q5_citation_url_3: ""
+        gemini_q5_content: ""
+        gemini_q5_grounded: "false"
+        gemini_q6_http_ok: ""
+        gemini_q6_ok: "false"
+        gemini_q6_error: ""
+        gemini_q6_model: ""
+        gemini_q6_citation_url: ""
+        gemini_q6_citation_url_2: ""
+        gemini_q6_citation_url_3: ""
+        gemini_q6_content: ""
+        gemini_q6_grounded: "false"
+        gemini_q7_http_ok: ""
+        gemini_q7_ok: "false"
+        gemini_q7_error: ""
+        gemini_q7_model: ""
+        gemini_q7_citation_url: ""
+        gemini_q7_citation_url_2: ""
+        gemini_q7_citation_url_3: ""
+        gemini_q7_content: ""
+        gemini_q7_grounded: "false"
+        gemini_q8_http_ok: ""
+        gemini_q8_ok: "false"
+        gemini_q8_error: ""
+        gemini_q8_model: ""
+        gemini_q8_citation_url: ""
+        gemini_q8_citation_url_2: ""
+        gemini_q8_citation_url_3: ""
+        gemini_q8_content: ""
+        gemini_q8_grounded: "false"
+        gemini_q9_http_ok: ""
+        gemini_q9_ok: "false"
+        gemini_q9_error: ""
+        gemini_q9_model: ""
+        gemini_q9_citation_url: ""
+        gemini_q9_citation_url_2: ""
+        gemini_q9_citation_url_3: ""
+        gemini_q9_content: ""
+        gemini_q9_grounded: "false"
+        gemini_q10_http_ok: ""
+        gemini_q10_ok: "false"
+        gemini_q10_error: ""
+        gemini_q10_model: ""
+        gemini_q10_citation_url: ""
+        gemini_q10_citation_url_2: ""
+        gemini_q10_citation_url_3: ""
+        gemini_q10_content: ""
+        gemini_q10_grounded: "false"
+  - id: probe_openai_online_all
+    kind: parallel
+    steps:
+      - id: query_openai_online_q1
+        kind: call
+        call: http.request
+        retries: 1
+        onError: continue
+        secrets:
+          - OPENROUTER_API_KEY
+        args:
+          url: https://openrouter.ai/api/v1/chat/completions
+          method: POST
+          headers:
+            HTTP-Referer: "{aeo_referer}"
+            X-Title: "{brand_name} Growth AEO Audit"
+          auth:
+            secret: OPENROUTER_API_KEY
+            scheme: bearer
+          body:
+            model: openai/gpt-4o-mini:online
+            max_tokens: 160
+            messages:
+              - role: user
+                content: "{aeo_q1}"
+          parseJson: true
+          timeoutMs: 15000
+        outputs:
+          openai_q1_http_ok: ok
+          openai_q1_error: body.error
+          openai_q1_citation_url: body.choices.0.message.annotations.0.url_citation.url
+          openai_q1_citation_url_2: body.choices.0.message.annotations.1.url_citation.url
+          openai_q1_citation_url_3: body.choices.0.message.annotations.2.url_citation.url
+          openai_q1_model: body.model
+          openai_q1_content: body.choices.0.message.content
+      - id: query_openai_online_q2
+        kind: call
+        call: http.request
+        retries: 1
+        onError: continue
+        secrets:
+          - OPENROUTER_API_KEY
+        args:
+          url: https://openrouter.ai/api/v1/chat/completions
+          method: POST
+          headers:
+            HTTP-Referer: "{aeo_referer}"
+            X-Title: "{brand_name} Growth AEO Audit"
+          auth:
+            secret: OPENROUTER_API_KEY
+            scheme: bearer
+          body:
+            model: openai/gpt-4o-mini:online
+            max_tokens: 160
+            messages:
+              - role: user
+                content: "{aeo_q2}"
+          parseJson: true
+          timeoutMs: 15000
+        outputs:
+          openai_q2_http_ok: ok
+          openai_q2_error: body.error
+          openai_q2_citation_url: body.choices.0.message.annotations.0.url_citation.url
+          openai_q2_citation_url_2: body.choices.0.message.annotations.1.url_citation.url
+          openai_q2_citation_url_3: body.choices.0.message.annotations.2.url_citation.url
+          openai_q2_model: body.model
+          openai_q2_content: body.choices.0.message.content
+      - id: query_openai_online_q3
+        kind: call
+        call: http.request
+        retries: 1
+        onError: continue
+        secrets:
+          - OPENROUTER_API_KEY
+        args:
+          url: https://openrouter.ai/api/v1/chat/completions
+          method: POST
+          headers:
+            HTTP-Referer: "{aeo_referer}"
+            X-Title: "{brand_name} Growth AEO Audit"
+          auth:
+            secret: OPENROUTER_API_KEY
+            scheme: bearer
+          body:
+            model: openai/gpt-4o-mini:online
+            max_tokens: 160
+            messages:
+              - role: user
+                content: "{aeo_q3}"
+          parseJson: true
+          timeoutMs: 15000
+        outputs:
+          openai_q3_http_ok: ok
+          openai_q3_error: body.error
+          openai_q3_citation_url: body.choices.0.message.annotations.0.url_citation.url
+          openai_q3_citation_url_2: body.choices.0.message.annotations.1.url_citation.url
+          openai_q3_citation_url_3: body.choices.0.message.annotations.2.url_citation.url
+          openai_q3_model: body.model
+          openai_q3_content: body.choices.0.message.content
+      - id: query_openai_online_q4
+        kind: call
+        call: http.request
+        retries: 1
+        onError: continue
+        secrets:
+          - OPENROUTER_API_KEY
+        args:
+          url: https://openrouter.ai/api/v1/chat/completions
+          method: POST
+          headers:
+            HTTP-Referer: "{aeo_referer}"
+            X-Title: "{brand_name} Growth AEO Audit"
+          auth:
+            secret: OPENROUTER_API_KEY
+            scheme: bearer
+          body:
+            model: openai/gpt-4o-mini:online
+            max_tokens: 160
+            messages:
+              - role: user
+                content: "{aeo_q4}"
+          parseJson: true
+          timeoutMs: 15000
+        outputs:
+          openai_q4_http_ok: ok
+          openai_q4_error: body.error
+          openai_q4_citation_url: body.choices.0.message.annotations.0.url_citation.url
+          openai_q4_citation_url_2: body.choices.0.message.annotations.1.url_citation.url
+          openai_q4_citation_url_3: body.choices.0.message.annotations.2.url_citation.url
+          openai_q4_model: body.model
+          openai_q4_content: body.choices.0.message.content
+      - id: query_openai_online_q5
+        kind: call
+        call: http.request
+        retries: 1
+        onError: continue
+        secrets:
+          - OPENROUTER_API_KEY
+        args:
+          url: https://openrouter.ai/api/v1/chat/completions
+          method: POST
+          headers:
+            HTTP-Referer: "{aeo_referer}"
+            X-Title: "{brand_name} Growth AEO Audit"
+          auth:
+            secret: OPENROUTER_API_KEY
+            scheme: bearer
+          body:
+            model: openai/gpt-4o-mini:online
+            max_tokens: 160
+            messages:
+              - role: user
+                content: "{aeo_q5}"
+          parseJson: true
+          timeoutMs: 15000
+        outputs:
+          openai_q5_http_ok: ok
+          openai_q5_error: body.error
+          openai_q5_citation_url: body.choices.0.message.annotations.0.url_citation.url
+          openai_q5_citation_url_2: body.choices.0.message.annotations.1.url_citation.url
+          openai_q5_citation_url_3: body.choices.0.message.annotations.2.url_citation.url
+          openai_q5_model: body.model
+          openai_q5_content: body.choices.0.message.content
+      - id: query_openai_online_q6
+        kind: call
+        call: http.request
+        retries: 1
+        onError: continue
+        secrets:
+          - OPENROUTER_API_KEY
+        args:
+          url: https://openrouter.ai/api/v1/chat/completions
+          method: POST
+          headers:
+            HTTP-Referer: "{aeo_referer}"
+            X-Title: "{brand_name} Growth AEO Audit"
+          auth:
+            secret: OPENROUTER_API_KEY
+            scheme: bearer
+          body:
+            model: openai/gpt-4o-mini:online
+            max_tokens: 160
+            messages:
+              - role: user
+                content: "{aeo_q6}"
+          parseJson: true
+          timeoutMs: 15000
+        outputs:
+          openai_q6_http_ok: ok
+          openai_q6_error: body.error
+          openai_q6_citation_url: body.choices.0.message.annotations.0.url_citation.url
+          openai_q6_citation_url_2: body.choices.0.message.annotations.1.url_citation.url
+          openai_q6_citation_url_3: body.choices.0.message.annotations.2.url_citation.url
+          openai_q6_model: body.model
+          openai_q6_content: body.choices.0.message.content
+      - id: query_openai_online_q7
+        kind: call
+        call: http.request
+        retries: 1
+        onError: continue
+        secrets:
+          - OPENROUTER_API_KEY
+        args:
+          url: https://openrouter.ai/api/v1/chat/completions
+          method: POST
+          headers:
+            HTTP-Referer: "{aeo_referer}"
+            X-Title: "{brand_name} Growth AEO Audit"
+          auth:
+            secret: OPENROUTER_API_KEY
+            scheme: bearer
+          body:
+            model: openai/gpt-4o-mini:online
+            max_tokens: 160
+            messages:
+              - role: user
+                content: "{aeo_q7}"
+          parseJson: true
+          timeoutMs: 15000
+        outputs:
+          openai_q7_http_ok: ok
+          openai_q7_error: body.error
+          openai_q7_citation_url: body.choices.0.message.annotations.0.url_citation.url
+          openai_q7_citation_url_2: body.choices.0.message.annotations.1.url_citation.url
+          openai_q7_citation_url_3: body.choices.0.message.annotations.2.url_citation.url
+          openai_q7_model: body.model
+          openai_q7_content: body.choices.0.message.content
+      - id: query_openai_online_q8
+        kind: call
+        call: http.request
+        retries: 1
+        onError: continue
+        secrets:
+          - OPENROUTER_API_KEY
+        args:
+          url: https://openrouter.ai/api/v1/chat/completions
+          method: POST
+          headers:
+            HTTP-Referer: "{aeo_referer}"
+            X-Title: "{brand_name} Growth AEO Audit"
+          auth:
+            secret: OPENROUTER_API_KEY
+            scheme: bearer
+          body:
+            model: openai/gpt-4o-mini:online
+            max_tokens: 160
+            messages:
+              - role: user
+                content: "{aeo_q8}"
+          parseJson: true
+          timeoutMs: 15000
+        outputs:
+          openai_q8_http_ok: ok
+          openai_q8_error: body.error
+          openai_q8_citation_url: body.choices.0.message.annotations.0.url_citation.url
+          openai_q8_citation_url_2: body.choices.0.message.annotations.1.url_citation.url
+          openai_q8_citation_url_3: body.choices.0.message.annotations.2.url_citation.url
+          openai_q8_model: body.model
+          openai_q8_content: body.choices.0.message.content
+      - id: query_openai_online_q9
+        kind: call
+        call: http.request
+        retries: 1
+        onError: continue
+        secrets:
+          - OPENROUTER_API_KEY
+        args:
+          url: https://openrouter.ai/api/v1/chat/completions
+          method: POST
+          headers:
+            HTTP-Referer: "{aeo_referer}"
+            X-Title: "{brand_name} Growth AEO Audit"
+          auth:
+            secret: OPENROUTER_API_KEY
+            scheme: bearer
+          body:
+            model: openai/gpt-4o-mini:online
+            max_tokens: 160
+            messages:
+              - role: user
+                content: "{aeo_q9}"
+          parseJson: true
+          timeoutMs: 15000
+        outputs:
+          openai_q9_http_ok: ok
+          openai_q9_error: body.error
+          openai_q9_citation_url: body.choices.0.message.annotations.0.url_citation.url
+          openai_q9_citation_url_2: body.choices.0.message.annotations.1.url_citation.url
+          openai_q9_citation_url_3: body.choices.0.message.annotations.2.url_citation.url
+          openai_q9_model: body.model
+          openai_q9_content: body.choices.0.message.content
+      - id: query_openai_online_q10
+        kind: call
+        call: http.request
+        retries: 1
+        onError: continue
+        secrets:
+          - OPENROUTER_API_KEY
+        args:
+          url: https://openrouter.ai/api/v1/chat/completions
+          method: POST
+          headers:
+            HTTP-Referer: "{aeo_referer}"
+            X-Title: "{brand_name} Growth AEO Audit"
+          auth:
+            secret: OPENROUTER_API_KEY
+            scheme: bearer
+          body:
+            model: openai/gpt-4o-mini:online
+            max_tokens: 160
+            messages:
+              - role: user
+                content: "{aeo_q10}"
+          parseJson: true
+          timeoutMs: 15000
+        outputs:
+          openai_q10_http_ok: ok
+          openai_q10_error: body.error
+          openai_q10_citation_url: body.choices.0.message.annotations.0.url_citation.url
+          openai_q10_citation_url_2: body.choices.0.message.annotations.1.url_citation.url
+          openai_q10_citation_url_3: body.choices.0.message.annotations.2.url_citation.url
+          openai_q10_model: body.model
+          openai_q10_content: body.choices.0.message.content
+  - id: probe_gemini_online_all
+    kind: parallel
+    steps:
+      - id: query_gemini_online_q1
+        kind: call
+        call: http.request
+        retries: 1
+        onError: continue
+        secrets:
+          - OPENROUTER_API_KEY
+        args:
+          url: https://openrouter.ai/api/v1/chat/completions
+          method: POST
+          headers:
+            HTTP-Referer: "{aeo_referer}"
+            X-Title: "{brand_name} Growth AEO Audit"
+          auth:
+            secret: OPENROUTER_API_KEY
+            scheme: bearer
+          body:
+            model: google/gemini-3.5-flash-lite:online
+            max_tokens: 160
+            messages:
+              - role: user
+                content: "{aeo_q1}"
+          parseJson: true
+          timeoutMs: 15000
+        outputs:
+          gemini_q1_http_ok: ok
+          gemini_q1_error: body.error
+          gemini_q1_citation_url: body.choices.0.message.annotations.0.url_citation.url
+          gemini_q1_citation_url_2: body.choices.0.message.annotations.1.url_citation.url
+          gemini_q1_citation_url_3: body.choices.0.message.annotations.2.url_citation.url
+          gemini_q1_model: body.model
+          gemini_q1_content: body.choices.0.message.content
+      - id: query_gemini_online_q2
+        kind: call
+        call: http.request
+        retries: 1
+        onError: continue
+        secrets:
+          - OPENROUTER_API_KEY
+        args:
+          url: https://openrouter.ai/api/v1/chat/completions
+          method: POST
+          headers:
+            HTTP-Referer: "{aeo_referer}"
+            X-Title: "{brand_name} Growth AEO Audit"
+          auth:
+            secret: OPENROUTER_API_KEY
+            scheme: bearer
+          body:
+            model: google/gemini-3.5-flash-lite:online
+            max_tokens: 160
+            messages:
+              - role: user
+                content: "{aeo_q2}"
+          parseJson: true
+          timeoutMs: 15000
+        outputs:
+          gemini_q2_http_ok: ok
+          gemini_q2_error: body.error
+          gemini_q2_citation_url: body.choices.0.message.annotations.0.url_citation.url
+          gemini_q2_citation_url_2: body.choices.0.message.annotations.1.url_citation.url
+          gemini_q2_citation_url_3: body.choices.0.message.annotations.2.url_citation.url
+          gemini_q2_model: body.model
+          gemini_q2_content: body.choices.0.message.content
+      - id: query_gemini_online_q3
+        kind: call
+        call: http.request
+        retries: 1
+        onError: continue
+        secrets:
+          - OPENROUTER_API_KEY
+        args:
+          url: https://openrouter.ai/api/v1/chat/completions
+          method: POST
+          headers:
+            HTTP-Referer: "{aeo_referer}"
+            X-Title: "{brand_name} Growth AEO Audit"
+          auth:
+            secret: OPENROUTER_API_KEY
+            scheme: bearer
+          body:
+            model: google/gemini-3.5-flash-lite:online
+            max_tokens: 160
+            messages:
+              - role: user
+                content: "{aeo_q3}"
+          parseJson: true
+          timeoutMs: 15000
+        outputs:
+          gemini_q3_http_ok: ok
+          gemini_q3_error: body.error
+          gemini_q3_citation_url: body.choices.0.message.annotations.0.url_citation.url
+          gemini_q3_citation_url_2: body.choices.0.message.annotations.1.url_citation.url
+          gemini_q3_citation_url_3: body.choices.0.message.annotations.2.url_citation.url
+          gemini_q3_model: body.model
+          gemini_q3_content: body.choices.0.message.content
+      - id: query_gemini_online_q4
+        kind: call
+        call: http.request
+        retries: 1
+        onError: continue
+        secrets:
+          - OPENROUTER_API_KEY
+        args:
+          url: https://openrouter.ai/api/v1/chat/completions
+          method: POST
+          headers:
+            HTTP-Referer: "{aeo_referer}"
+            X-Title: "{brand_name} Growth AEO Audit"
+          auth:
+            secret: OPENROUTER_API_KEY
+            scheme: bearer
+          body:
+            model: google/gemini-3.5-flash-lite:online
+            max_tokens: 160
+            messages:
+              - role: user
+                content: "{aeo_q4}"
+          parseJson: true
+          timeoutMs: 15000
+        outputs:
+          gemini_q4_http_ok: ok
+          gemini_q4_error: body.error
+          gemini_q4_citation_url: body.choices.0.message.annotations.0.url_citation.url
+          gemini_q4_citation_url_2: body.choices.0.message.annotations.1.url_citation.url
+          gemini_q4_citation_url_3: body.choices.0.message.annotations.2.url_citation.url
+          gemini_q4_model: body.model
+          gemini_q4_content: body.choices.0.message.content
+      - id: query_gemini_online_q5
+        kind: call
+        call: http.request
+        retries: 1
+        onError: continue
+        secrets:
+          - OPENROUTER_API_KEY
+        args:
+          url: https://openrouter.ai/api/v1/chat/completions
+          method: POST
+          headers:
+            HTTP-Referer: "{aeo_referer}"
+            X-Title: "{brand_name} Growth AEO Audit"
+          auth:
+            secret: OPENROUTER_API_KEY
+            scheme: bearer
+          body:
+            model: google/gemini-3.5-flash-lite:online
+            max_tokens: 160
+            messages:
+              - role: user
+                content: "{aeo_q5}"
+          parseJson: true
+          timeoutMs: 15000
+        outputs:
+          gemini_q5_http_ok: ok
+          gemini_q5_error: body.error
+          gemini_q5_citation_url: body.choices.0.message.annotations.0.url_citation.url
+          gemini_q5_citation_url_2: body.choices.0.message.annotations.1.url_citation.url
+          gemini_q5_citation_url_3: body.choices.0.message.annotations.2.url_citation.url
+          gemini_q5_model: body.model
+          gemini_q5_content: body.choices.0.message.content
+      - id: query_gemini_online_q6
+        kind: call
+        call: http.request
+        retries: 1
+        onError: continue
+        secrets:
+          - OPENROUTER_API_KEY
+        args:
+          url: https://openrouter.ai/api/v1/chat/completions
+          method: POST
+          headers:
+            HTTP-Referer: "{aeo_referer}"
+            X-Title: "{brand_name} Growth AEO Audit"
+          auth:
+            secret: OPENROUTER_API_KEY
+            scheme: bearer
+          body:
+            model: google/gemini-3.5-flash-lite:online
+            max_tokens: 160
+            messages:
+              - role: user
+                content: "{aeo_q6}"
+          parseJson: true
+          timeoutMs: 15000
+        outputs:
+          gemini_q6_http_ok: ok
+          gemini_q6_error: body.error
+          gemini_q6_citation_url: body.choices.0.message.annotations.0.url_citation.url
+          gemini_q6_citation_url_2: body.choices.0.message.annotations.1.url_citation.url
+          gemini_q6_citation_url_3: body.choices.0.message.annotations.2.url_citation.url
+          gemini_q6_model: body.model
+          gemini_q6_content: body.choices.0.message.content
+      - id: query_gemini_online_q7
+        kind: call
+        call: http.request
+        retries: 1
+        onError: continue
+        secrets:
+          - OPENROUTER_API_KEY
+        args:
+          url: https://openrouter.ai/api/v1/chat/completions
+          method: POST
+          headers:
+            HTTP-Referer: "{aeo_referer}"
+            X-Title: "{brand_name} Growth AEO Audit"
+          auth:
+            secret: OPENROUTER_API_KEY
+            scheme: bearer
+          body:
+            model: google/gemini-3.5-flash-lite:online
+            max_tokens: 160
+            messages:
+              - role: user
+                content: "{aeo_q7}"
+          parseJson: true
+          timeoutMs: 15000
+        outputs:
+          gemini_q7_http_ok: ok
+          gemini_q7_error: body.error
+          gemini_q7_citation_url: body.choices.0.message.annotations.0.url_citation.url
+          gemini_q7_citation_url_2: body.choices.0.message.annotations.1.url_citation.url
+          gemini_q7_citation_url_3: body.choices.0.message.annotations.2.url_citation.url
+          gemini_q7_model: body.model
+          gemini_q7_content: body.choices.0.message.content
+      - id: query_gemini_online_q8
+        kind: call
+        call: http.request
+        retries: 1
+        onError: continue
+        secrets:
+          - OPENROUTER_API_KEY
+        args:
+          url: https://openrouter.ai/api/v1/chat/completions
+          method: POST
+          headers:
+            HTTP-Referer: "{aeo_referer}"
+            X-Title: "{brand_name} Growth AEO Audit"
+          auth:
+            secret: OPENROUTER_API_KEY
+            scheme: bearer
+          body:
+            model: google/gemini-3.5-flash-lite:online
+            max_tokens: 160
+            messages:
+              - role: user
+                content: "{aeo_q8}"
+          parseJson: true
+          timeoutMs: 15000
+        outputs:
+          gemini_q8_http_ok: ok
+          gemini_q8_error: body.error
+          gemini_q8_citation_url: body.choices.0.message.annotations.0.url_citation.url
+          gemini_q8_citation_url_2: body.choices.0.message.annotations.1.url_citation.url
+          gemini_q8_citation_url_3: body.choices.0.message.annotations.2.url_citation.url
+          gemini_q8_model: body.model
+          gemini_q8_content: body.choices.0.message.content
+      - id: query_gemini_online_q9
+        kind: call
+        call: http.request
+        retries: 1
+        onError: continue
+        secrets:
+          - OPENROUTER_API_KEY
+        args:
+          url: https://openrouter.ai/api/v1/chat/completions
+          method: POST
+          headers:
+            HTTP-Referer: "{aeo_referer}"
+            X-Title: "{brand_name} Growth AEO Audit"
+          auth:
+            secret: OPENROUTER_API_KEY
+            scheme: bearer
+          body:
+            model: google/gemini-3.5-flash-lite:online
+            max_tokens: 160
+            messages:
+              - role: user
+                content: "{aeo_q9}"
+          parseJson: true
+          timeoutMs: 15000
+        outputs:
+          gemini_q9_http_ok: ok
+          gemini_q9_error: body.error
+          gemini_q9_citation_url: body.choices.0.message.annotations.0.url_citation.url
+          gemini_q9_citation_url_2: body.choices.0.message.annotations.1.url_citation.url
+          gemini_q9_citation_url_3: body.choices.0.message.annotations.2.url_citation.url
+          gemini_q9_model: body.model
+          gemini_q9_content: body.choices.0.message.content
+      - id: query_gemini_online_q10
+        kind: call
+        call: http.request
+        retries: 1
+        onError: continue
+        secrets:
+          - OPENROUTER_API_KEY
+        args:
+          url: https://openrouter.ai/api/v1/chat/completions
+          method: POST
+          headers:
+            HTTP-Referer: "{aeo_referer}"
+            X-Title: "{brand_name} Growth AEO Audit"
+          auth:
+            secret: OPENROUTER_API_KEY
+            scheme: bearer
+          body:
+            model: google/gemini-3.5-flash-lite:online
+            max_tokens: 160
+            messages:
+              - role: user
+                content: "{aeo_q10}"
+          parseJson: true
+          timeoutMs: 15000
+        outputs:
+          gemini_q10_http_ok: ok
+          gemini_q10_error: body.error
+          gemini_q10_citation_url: body.choices.0.message.annotations.0.url_citation.url
+          gemini_q10_citation_url_2: body.choices.0.message.annotations.1.url_citation.url
+          gemini_q10_citation_url_3: body.choices.0.message.annotations.2.url_citation.url
+          gemini_q10_model: body.model
+          gemini_q10_content: body.choices.0.message.content
+  - id: count_openai_q1
+    kind: choose
+    value: openai_q1_http_ok
+    cases:
+      "true":
+        - id: check_openai_q1_error
+          kind: choose
+          value: openai_q1_error
+          cases:
+            "":
+              - id: check_openai_q1_model
+                kind: choose
+                value: openai_q1_model
+                cases:
+                  "":
+                    - id: o_skip_m1
+                      kind: call
+                      call: values.set
+                      args:
+                        values:
+                          openai_ok_count: "{openai_ok_count}"
+                default:
+                  - id: check_openai_q1_content
+                    kind: choose
+                    value: openai_q1_content
+                    cases:
+                      "":
+                        - id: o_skip_c1
+                          kind: call
+                          call: values.set
+                          args:
+                            values:
+                              openai_ok_count: "{openai_ok_count}"
+                    default:
+                      - id: o_inc_1_0
+                        kind: call
+                        call: values.set
+                        args:
+                          values:
+                            openai_ok_count: "1"
+                            openai_model: "{openai_q1_model}"
+                            openai_q1_ok: "true"
+                      - id: check_openai_q1_grounded
+                        kind: choose
+                        value: openai_q1_citation_url
+                        cases:
+                          "":
+                            - id: o_ungrd_e_1
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q1_grounded: "false"
+                          "[]":
+                            - id: o_ungrd_a_1
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q1_grounded: "false"
+                          "{}":
+                            - id: o_ungrd_o_1
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q1_grounded: "false"
+                          "null":
+                            - id: o_ungrd_n_1
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q1_grounded: "false"
+                          "false":
+                            - id: o_ungrd_f_1
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q1_grounded: "false"
+                          "true":
+                            - id: o_ungrd_t_1
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q1_grounded: "false"
+                        default:
+                          - id: o_grd_1
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                openai_q1_grounded: "true"
+          default:
+            - id: o_skip_err1
+              kind: call
+              call: values.set
+              args:
+                values:
+                  openai_ok_count: "{openai_ok_count}"
+    default:
+      - id: o_skip_1
+        kind: call
+        call: values.set
+        args:
+          values:
+            openai_ok_count: "{openai_ok_count}"
+  - id: count_openai_q2
+    kind: choose
+    value: openai_q2_http_ok
+    cases:
+      "true":
+        - id: check_openai_q2_error
+          kind: choose
+          value: openai_q2_error
+          cases:
+            "":
+              - id: check_openai_q2_model
+                kind: choose
+                value: openai_q2_model
+                cases:
+                  "":
+                    - id: o_skip_m2
+                      kind: call
+                      call: values.set
+                      args:
+                        values:
+                          openai_ok_count: "{openai_ok_count}"
+                default:
+                  - id: check_openai_q2_content
+                    kind: choose
+                    value: openai_q2_content
+                    cases:
+                      "":
+                        - id: o_skip_c2
+                          kind: call
+                          call: values.set
+                          args:
+                            values:
+                              openai_ok_count: "{openai_ok_count}"
+                    default:
+                      - id: o_inc_2
+                        kind: choose
+                        value: openai_ok_count
+                        cases:
+                          "0":
+                            - id: o_inc_2_0
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "1"
+                                  openai_model: "{openai_q2_model}"
+                                  openai_q2_ok: "true"
+                          "1":
+                            - id: o_inc_2_1
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "2"
+                                  openai_model: "{openai_q2_model}"
+                                  openai_q2_ok: "true"
+                        default:
+                          - id: o_inc_2_d
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                openai_ok_count: "{openai_ok_count}"
+                                openai_model: "{openai_q2_model}"
+                                openai_q2_ok: "true"
+                      - id: check_openai_q2_grounded
+                        kind: choose
+                        value: openai_q2_citation_url
+                        cases:
+                          "":
+                            - id: o_ungrd_e_2
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q2_grounded: "false"
+                          "[]":
+                            - id: o_ungrd_a_2
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q2_grounded: "false"
+                          "{}":
+                            - id: o_ungrd_o_2
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q2_grounded: "false"
+                          "null":
+                            - id: o_ungrd_n_2
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q2_grounded: "false"
+                          "false":
+                            - id: o_ungrd_f_2
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q2_grounded: "false"
+                          "true":
+                            - id: o_ungrd_t_2
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q2_grounded: "false"
+                        default:
+                          - id: o_grd_2
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                openai_q2_grounded: "true"
+          default:
+            - id: o_skip_err2
+              kind: call
+              call: values.set
+              args:
+                values:
+                  openai_ok_count: "{openai_ok_count}"
+    default:
+      - id: o_skip_2
+        kind: call
+        call: values.set
+        args:
+          values:
+            openai_ok_count: "{openai_ok_count}"
+  - id: count_openai_q3
+    kind: choose
+    value: openai_q3_http_ok
+    cases:
+      "true":
+        - id: check_openai_q3_error
+          kind: choose
+          value: openai_q3_error
+          cases:
+            "":
+              - id: check_openai_q3_model
+                kind: choose
+                value: openai_q3_model
+                cases:
+                  "":
+                    - id: o_skip_m3
+                      kind: call
+                      call: values.set
+                      args:
+                        values:
+                          openai_ok_count: "{openai_ok_count}"
+                default:
+                  - id: check_openai_q3_content
+                    kind: choose
+                    value: openai_q3_content
+                    cases:
+                      "":
+                        - id: o_skip_c3
+                          kind: call
+                          call: values.set
+                          args:
+                            values:
+                              openai_ok_count: "{openai_ok_count}"
+                    default:
+                      - id: o_inc_3
+                        kind: choose
+                        value: openai_ok_count
+                        cases:
+                          "0":
+                            - id: o_inc_3_0
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "1"
+                                  openai_model: "{openai_q3_model}"
+                                  openai_q3_ok: "true"
+                          "1":
+                            - id: o_inc_3_1
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "2"
+                                  openai_model: "{openai_q3_model}"
+                                  openai_q3_ok: "true"
+                          "2":
+                            - id: o_inc_3_2
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "3"
+                                  openai_model: "{openai_q3_model}"
+                                  openai_q3_ok: "true"
+                        default:
+                          - id: o_inc_3_d
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                openai_ok_count: "{openai_ok_count}"
+                                openai_model: "{openai_q3_model}"
+                                openai_q3_ok: "true"
+                      - id: check_openai_q3_grounded
+                        kind: choose
+                        value: openai_q3_citation_url
+                        cases:
+                          "":
+                            - id: o_ungrd_e_3
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q3_grounded: "false"
+                          "[]":
+                            - id: o_ungrd_a_3
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q3_grounded: "false"
+                          "{}":
+                            - id: o_ungrd_o_3
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q3_grounded: "false"
+                          "null":
+                            - id: o_ungrd_n_3
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q3_grounded: "false"
+                          "false":
+                            - id: o_ungrd_f_3
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q3_grounded: "false"
+                          "true":
+                            - id: o_ungrd_t_3
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q3_grounded: "false"
+                        default:
+                          - id: o_grd_3
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                openai_q3_grounded: "true"
+          default:
+            - id: o_skip_err3
+              kind: call
+              call: values.set
+              args:
+                values:
+                  openai_ok_count: "{openai_ok_count}"
+    default:
+      - id: o_skip_3
+        kind: call
+        call: values.set
+        args:
+          values:
+            openai_ok_count: "{openai_ok_count}"
+  - id: count_openai_q4
+    kind: choose
+    value: openai_q4_http_ok
+    cases:
+      "true":
+        - id: check_openai_q4_error
+          kind: choose
+          value: openai_q4_error
+          cases:
+            "":
+              - id: check_openai_q4_model
+                kind: choose
+                value: openai_q4_model
+                cases:
+                  "":
+                    - id: o_skip_m4
+                      kind: call
+                      call: values.set
+                      args:
+                        values:
+                          openai_ok_count: "{openai_ok_count}"
+                default:
+                  - id: check_openai_q4_content
+                    kind: choose
+                    value: openai_q4_content
+                    cases:
+                      "":
+                        - id: o_skip_c4
+                          kind: call
+                          call: values.set
+                          args:
+                            values:
+                              openai_ok_count: "{openai_ok_count}"
+                    default:
+                      - id: o_inc_4
+                        kind: choose
+                        value: openai_ok_count
+                        cases:
+                          "0":
+                            - id: o_inc_4_0
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "1"
+                                  openai_model: "{openai_q4_model}"
+                                  openai_q4_ok: "true"
+                          "1":
+                            - id: o_inc_4_1
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "2"
+                                  openai_model: "{openai_q4_model}"
+                                  openai_q4_ok: "true"
+                          "2":
+                            - id: o_inc_4_2
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "3"
+                                  openai_model: "{openai_q4_model}"
+                                  openai_q4_ok: "true"
+                          "3":
+                            - id: o_inc_4_3
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "4"
+                                  openai_model: "{openai_q4_model}"
+                                  openai_q4_ok: "true"
+                        default:
+                          - id: o_inc_4_d
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                openai_ok_count: "{openai_ok_count}"
+                                openai_model: "{openai_q4_model}"
+                                openai_q4_ok: "true"
+                      - id: check_openai_q4_grounded
+                        kind: choose
+                        value: openai_q4_citation_url
+                        cases:
+                          "":
+                            - id: o_ungrd_e_4
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q4_grounded: "false"
+                          "[]":
+                            - id: o_ungrd_a_4
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q4_grounded: "false"
+                          "{}":
+                            - id: o_ungrd_o_4
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q4_grounded: "false"
+                          "null":
+                            - id: o_ungrd_n_4
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q4_grounded: "false"
+                          "false":
+                            - id: o_ungrd_f_4
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q4_grounded: "false"
+                          "true":
+                            - id: o_ungrd_t_4
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q4_grounded: "false"
+                        default:
+                          - id: o_grd_4
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                openai_q4_grounded: "true"
+          default:
+            - id: o_skip_err4
+              kind: call
+              call: values.set
+              args:
+                values:
+                  openai_ok_count: "{openai_ok_count}"
+    default:
+      - id: o_skip_4
+        kind: call
+        call: values.set
+        args:
+          values:
+            openai_ok_count: "{openai_ok_count}"
+  - id: count_openai_q5
+    kind: choose
+    value: openai_q5_http_ok
+    cases:
+      "true":
+        - id: check_openai_q5_error
+          kind: choose
+          value: openai_q5_error
+          cases:
+            "":
+              - id: check_openai_q5_model
+                kind: choose
+                value: openai_q5_model
+                cases:
+                  "":
+                    - id: o_skip_m5
+                      kind: call
+                      call: values.set
+                      args:
+                        values:
+                          openai_ok_count: "{openai_ok_count}"
+                default:
+                  - id: check_openai_q5_content
+                    kind: choose
+                    value: openai_q5_content
+                    cases:
+                      "":
+                        - id: o_skip_c5
+                          kind: call
+                          call: values.set
+                          args:
+                            values:
+                              openai_ok_count: "{openai_ok_count}"
+                    default:
+                      - id: o_inc_5
+                        kind: choose
+                        value: openai_ok_count
+                        cases:
+                          "0":
+                            - id: o_inc_5_0
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "1"
+                                  openai_model: "{openai_q5_model}"
+                                  openai_q5_ok: "true"
+                          "1":
+                            - id: o_inc_5_1
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "2"
+                                  openai_model: "{openai_q5_model}"
+                                  openai_q5_ok: "true"
+                          "2":
+                            - id: o_inc_5_2
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "3"
+                                  openai_model: "{openai_q5_model}"
+                                  openai_q5_ok: "true"
+                          "3":
+                            - id: o_inc_5_3
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "4"
+                                  openai_model: "{openai_q5_model}"
+                                  openai_q5_ok: "true"
+                          "4":
+                            - id: o_inc_5_4
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "5"
+                                  openai_model: "{openai_q5_model}"
+                                  openai_q5_ok: "true"
+                        default:
+                          - id: o_inc_5_d
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                openai_ok_count: "{openai_ok_count}"
+                                openai_model: "{openai_q5_model}"
+                                openai_q5_ok: "true"
+                      - id: check_openai_q5_grounded
+                        kind: choose
+                        value: openai_q5_citation_url
+                        cases:
+                          "":
+                            - id: o_ungrd_e_5
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q5_grounded: "false"
+                          "[]":
+                            - id: o_ungrd_a_5
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q5_grounded: "false"
+                          "{}":
+                            - id: o_ungrd_o_5
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q5_grounded: "false"
+                          "null":
+                            - id: o_ungrd_n_5
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q5_grounded: "false"
+                          "false":
+                            - id: o_ungrd_f_5
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q5_grounded: "false"
+                          "true":
+                            - id: o_ungrd_t_5
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q5_grounded: "false"
+                        default:
+                          - id: o_grd_5
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                openai_q5_grounded: "true"
+          default:
+            - id: o_skip_err5
+              kind: call
+              call: values.set
+              args:
+                values:
+                  openai_ok_count: "{openai_ok_count}"
+    default:
+      - id: o_skip_5
+        kind: call
+        call: values.set
+        args:
+          values:
+            openai_ok_count: "{openai_ok_count}"
+  - id: count_openai_q6
+    kind: choose
+    value: openai_q6_http_ok
+    cases:
+      "true":
+        - id: check_openai_q6_error
+          kind: choose
+          value: openai_q6_error
+          cases:
+            "":
+              - id: check_openai_q6_model
+                kind: choose
+                value: openai_q6_model
+                cases:
+                  "":
+                    - id: o_skip_m6
+                      kind: call
+                      call: values.set
+                      args:
+                        values:
+                          openai_ok_count: "{openai_ok_count}"
+                default:
+                  - id: check_openai_q6_content
+                    kind: choose
+                    value: openai_q6_content
+                    cases:
+                      "":
+                        - id: o_skip_c6
+                          kind: call
+                          call: values.set
+                          args:
+                            values:
+                              openai_ok_count: "{openai_ok_count}"
+                    default:
+                      - id: o_inc_6
+                        kind: choose
+                        value: openai_ok_count
+                        cases:
+                          "0":
+                            - id: o_inc_6_0
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "1"
+                                  openai_model: "{openai_q6_model}"
+                                  openai_q6_ok: "true"
+                          "1":
+                            - id: o_inc_6_1
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "2"
+                                  openai_model: "{openai_q6_model}"
+                                  openai_q6_ok: "true"
+                          "2":
+                            - id: o_inc_6_2
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "3"
+                                  openai_model: "{openai_q6_model}"
+                                  openai_q6_ok: "true"
+                          "3":
+                            - id: o_inc_6_3
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "4"
+                                  openai_model: "{openai_q6_model}"
+                                  openai_q6_ok: "true"
+                          "4":
+                            - id: o_inc_6_4
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "5"
+                                  openai_model: "{openai_q6_model}"
+                                  openai_q6_ok: "true"
+                          "5":
+                            - id: o_inc_6_5
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "6"
+                                  openai_model: "{openai_q6_model}"
+                                  openai_q6_ok: "true"
+                        default:
+                          - id: o_inc_6_d
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                openai_ok_count: "{openai_ok_count}"
+                                openai_model: "{openai_q6_model}"
+                                openai_q6_ok: "true"
+                      - id: check_openai_q6_grounded
+                        kind: choose
+                        value: openai_q6_citation_url
+                        cases:
+                          "":
+                            - id: o_ungrd_e_6
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q6_grounded: "false"
+                          "[]":
+                            - id: o_ungrd_a_6
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q6_grounded: "false"
+                          "{}":
+                            - id: o_ungrd_o_6
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q6_grounded: "false"
+                          "null":
+                            - id: o_ungrd_n_6
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q6_grounded: "false"
+                          "false":
+                            - id: o_ungrd_f_6
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q6_grounded: "false"
+                          "true":
+                            - id: o_ungrd_t_6
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q6_grounded: "false"
+                        default:
+                          - id: o_grd_6
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                openai_q6_grounded: "true"
+          default:
+            - id: o_skip_err6
+              kind: call
+              call: values.set
+              args:
+                values:
+                  openai_ok_count: "{openai_ok_count}"
+    default:
+      - id: o_skip_6
+        kind: call
+        call: values.set
+        args:
+          values:
+            openai_ok_count: "{openai_ok_count}"
+  - id: count_openai_q7
+    kind: choose
+    value: openai_q7_http_ok
+    cases:
+      "true":
+        - id: check_openai_q7_error
+          kind: choose
+          value: openai_q7_error
+          cases:
+            "":
+              - id: check_openai_q7_model
+                kind: choose
+                value: openai_q7_model
+                cases:
+                  "":
+                    - id: o_skip_m7
+                      kind: call
+                      call: values.set
+                      args:
+                        values:
+                          openai_ok_count: "{openai_ok_count}"
+                default:
+                  - id: check_openai_q7_content
+                    kind: choose
+                    value: openai_q7_content
+                    cases:
+                      "":
+                        - id: o_skip_c7
+                          kind: call
+                          call: values.set
+                          args:
+                            values:
+                              openai_ok_count: "{openai_ok_count}"
+                    default:
+                      - id: o_inc_7
+                        kind: choose
+                        value: openai_ok_count
+                        cases:
+                          "0":
+                            - id: o_inc_7_0
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "1"
+                                  openai_model: "{openai_q7_model}"
+                                  openai_q7_ok: "true"
+                          "1":
+                            - id: o_inc_7_1
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "2"
+                                  openai_model: "{openai_q7_model}"
+                                  openai_q7_ok: "true"
+                          "2":
+                            - id: o_inc_7_2
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "3"
+                                  openai_model: "{openai_q7_model}"
+                                  openai_q7_ok: "true"
+                          "3":
+                            - id: o_inc_7_3
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "4"
+                                  openai_model: "{openai_q7_model}"
+                                  openai_q7_ok: "true"
+                          "4":
+                            - id: o_inc_7_4
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "5"
+                                  openai_model: "{openai_q7_model}"
+                                  openai_q7_ok: "true"
+                          "5":
+                            - id: o_inc_7_5
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "6"
+                                  openai_model: "{openai_q7_model}"
+                                  openai_q7_ok: "true"
+                          "6":
+                            - id: o_inc_7_6
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "7"
+                                  openai_model: "{openai_q7_model}"
+                                  openai_q7_ok: "true"
+                        default:
+                          - id: o_inc_7_d
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                openai_ok_count: "{openai_ok_count}"
+                                openai_model: "{openai_q7_model}"
+                                openai_q7_ok: "true"
+                      - id: check_openai_q7_grounded
+                        kind: choose
+                        value: openai_q7_citation_url
+                        cases:
+                          "":
+                            - id: o_ungrd_e_7
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q7_grounded: "false"
+                          "[]":
+                            - id: o_ungrd_a_7
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q7_grounded: "false"
+                          "{}":
+                            - id: o_ungrd_o_7
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q7_grounded: "false"
+                          "null":
+                            - id: o_ungrd_n_7
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q7_grounded: "false"
+                          "false":
+                            - id: o_ungrd_f_7
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q7_grounded: "false"
+                          "true":
+                            - id: o_ungrd_t_7
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q7_grounded: "false"
+                        default:
+                          - id: o_grd_7
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                openai_q7_grounded: "true"
+          default:
+            - id: o_skip_err7
+              kind: call
+              call: values.set
+              args:
+                values:
+                  openai_ok_count: "{openai_ok_count}"
+    default:
+      - id: o_skip_7
+        kind: call
+        call: values.set
+        args:
+          values:
+            openai_ok_count: "{openai_ok_count}"
+  - id: count_openai_q8
+    kind: choose
+    value: openai_q8_http_ok
+    cases:
+      "true":
+        - id: check_openai_q8_error
+          kind: choose
+          value: openai_q8_error
+          cases:
+            "":
+              - id: check_openai_q8_model
+                kind: choose
+                value: openai_q8_model
+                cases:
+                  "":
+                    - id: o_skip_m8
+                      kind: call
+                      call: values.set
+                      args:
+                        values:
+                          openai_ok_count: "{openai_ok_count}"
+                default:
+                  - id: check_openai_q8_content
+                    kind: choose
+                    value: openai_q8_content
+                    cases:
+                      "":
+                        - id: o_skip_c8
+                          kind: call
+                          call: values.set
+                          args:
+                            values:
+                              openai_ok_count: "{openai_ok_count}"
+                    default:
+                      - id: o_inc_8
+                        kind: choose
+                        value: openai_ok_count
+                        cases:
+                          "0":
+                            - id: o_inc_8_0
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "1"
+                                  openai_model: "{openai_q8_model}"
+                                  openai_q8_ok: "true"
+                          "1":
+                            - id: o_inc_8_1
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "2"
+                                  openai_model: "{openai_q8_model}"
+                                  openai_q8_ok: "true"
+                          "2":
+                            - id: o_inc_8_2
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "3"
+                                  openai_model: "{openai_q8_model}"
+                                  openai_q8_ok: "true"
+                          "3":
+                            - id: o_inc_8_3
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "4"
+                                  openai_model: "{openai_q8_model}"
+                                  openai_q8_ok: "true"
+                          "4":
+                            - id: o_inc_8_4
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "5"
+                                  openai_model: "{openai_q8_model}"
+                                  openai_q8_ok: "true"
+                          "5":
+                            - id: o_inc_8_5
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "6"
+                                  openai_model: "{openai_q8_model}"
+                                  openai_q8_ok: "true"
+                          "6":
+                            - id: o_inc_8_6
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "7"
+                                  openai_model: "{openai_q8_model}"
+                                  openai_q8_ok: "true"
+                          "7":
+                            - id: o_inc_8_7
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "8"
+                                  openai_model: "{openai_q8_model}"
+                                  openai_q8_ok: "true"
+                        default:
+                          - id: o_inc_8_d
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                openai_ok_count: "{openai_ok_count}"
+                                openai_model: "{openai_q8_model}"
+                                openai_q8_ok: "true"
+                      - id: check_openai_q8_grounded
+                        kind: choose
+                        value: openai_q8_citation_url
+                        cases:
+                          "":
+                            - id: o_ungrd_e_8
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q8_grounded: "false"
+                          "[]":
+                            - id: o_ungrd_a_8
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q8_grounded: "false"
+                          "{}":
+                            - id: o_ungrd_o_8
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q8_grounded: "false"
+                          "null":
+                            - id: o_ungrd_n_8
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q8_grounded: "false"
+                          "false":
+                            - id: o_ungrd_f_8
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q8_grounded: "false"
+                          "true":
+                            - id: o_ungrd_t_8
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q8_grounded: "false"
+                        default:
+                          - id: o_grd_8
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                openai_q8_grounded: "true"
+          default:
+            - id: o_skip_err8
+              kind: call
+              call: values.set
+              args:
+                values:
+                  openai_ok_count: "{openai_ok_count}"
+    default:
+      - id: o_skip_8
+        kind: call
+        call: values.set
+        args:
+          values:
+            openai_ok_count: "{openai_ok_count}"
+  - id: count_openai_q9
+    kind: choose
+    value: openai_q9_http_ok
+    cases:
+      "true":
+        - id: check_openai_q9_error
+          kind: choose
+          value: openai_q9_error
+          cases:
+            "":
+              - id: check_openai_q9_model
+                kind: choose
+                value: openai_q9_model
+                cases:
+                  "":
+                    - id: o_skip_m9
+                      kind: call
+                      call: values.set
+                      args:
+                        values:
+                          openai_ok_count: "{openai_ok_count}"
+                default:
+                  - id: check_openai_q9_content
+                    kind: choose
+                    value: openai_q9_content
+                    cases:
+                      "":
+                        - id: o_skip_c9
+                          kind: call
+                          call: values.set
+                          args:
+                            values:
+                              openai_ok_count: "{openai_ok_count}"
+                    default:
+                      - id: o_inc_9
+                        kind: choose
+                        value: openai_ok_count
+                        cases:
+                          "0":
+                            - id: o_inc_9_0
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "1"
+                                  openai_model: "{openai_q9_model}"
+                                  openai_q9_ok: "true"
+                          "1":
+                            - id: o_inc_9_1
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "2"
+                                  openai_model: "{openai_q9_model}"
+                                  openai_q9_ok: "true"
+                          "2":
+                            - id: o_inc_9_2
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "3"
+                                  openai_model: "{openai_q9_model}"
+                                  openai_q9_ok: "true"
+                          "3":
+                            - id: o_inc_9_3
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "4"
+                                  openai_model: "{openai_q9_model}"
+                                  openai_q9_ok: "true"
+                          "4":
+                            - id: o_inc_9_4
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "5"
+                                  openai_model: "{openai_q9_model}"
+                                  openai_q9_ok: "true"
+                          "5":
+                            - id: o_inc_9_5
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "6"
+                                  openai_model: "{openai_q9_model}"
+                                  openai_q9_ok: "true"
+                          "6":
+                            - id: o_inc_9_6
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "7"
+                                  openai_model: "{openai_q9_model}"
+                                  openai_q9_ok: "true"
+                          "7":
+                            - id: o_inc_9_7
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "8"
+                                  openai_model: "{openai_q9_model}"
+                                  openai_q9_ok: "true"
+                          "8":
+                            - id: o_inc_9_8
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "9"
+                                  openai_model: "{openai_q9_model}"
+                                  openai_q9_ok: "true"
+                        default:
+                          - id: o_inc_9_d
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                openai_ok_count: "{openai_ok_count}"
+                                openai_model: "{openai_q9_model}"
+                                openai_q9_ok: "true"
+                      - id: check_openai_q9_grounded
+                        kind: choose
+                        value: openai_q9_citation_url
+                        cases:
+                          "":
+                            - id: o_ungrd_e_9
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q9_grounded: "false"
+                          "[]":
+                            - id: o_ungrd_a_9
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q9_grounded: "false"
+                          "{}":
+                            - id: o_ungrd_o_9
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q9_grounded: "false"
+                          "null":
+                            - id: o_ungrd_n_9
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q9_grounded: "false"
+                          "false":
+                            - id: o_ungrd_f_9
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q9_grounded: "false"
+                          "true":
+                            - id: o_ungrd_t_9
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q9_grounded: "false"
+                        default:
+                          - id: o_grd_9
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                openai_q9_grounded: "true"
+          default:
+            - id: o_skip_err9
+              kind: call
+              call: values.set
+              args:
+                values:
+                  openai_ok_count: "{openai_ok_count}"
+    default:
+      - id: o_skip_9
+        kind: call
+        call: values.set
+        args:
+          values:
+            openai_ok_count: "{openai_ok_count}"
+  - id: count_openai_q10
+    kind: choose
+    value: openai_q10_http_ok
+    cases:
+      "true":
+        - id: check_openai_q10_error
+          kind: choose
+          value: openai_q10_error
+          cases:
+            "":
+              - id: check_openai_q10_model
+                kind: choose
+                value: openai_q10_model
+                cases:
+                  "":
+                    - id: o_skip_m10
+                      kind: call
+                      call: values.set
+                      args:
+                        values:
+                          openai_ok_count: "{openai_ok_count}"
+                default:
+                  - id: check_openai_q10_content
+                    kind: choose
+                    value: openai_q10_content
+                    cases:
+                      "":
+                        - id: o_skip_c10
+                          kind: call
+                          call: values.set
+                          args:
+                            values:
+                              openai_ok_count: "{openai_ok_count}"
+                    default:
+                      - id: o_inc_10
+                        kind: choose
+                        value: openai_ok_count
+                        cases:
+                          "0":
+                            - id: o_inc_10_0
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "1"
+                                  openai_model: "{openai_q10_model}"
+                                  openai_q10_ok: "true"
+                          "1":
+                            - id: o_inc_10_1
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "2"
+                                  openai_model: "{openai_q10_model}"
+                                  openai_q10_ok: "true"
+                          "2":
+                            - id: o_inc_10_2
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "3"
+                                  openai_model: "{openai_q10_model}"
+                                  openai_q10_ok: "true"
+                          "3":
+                            - id: o_inc_10_3
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "4"
+                                  openai_model: "{openai_q10_model}"
+                                  openai_q10_ok: "true"
+                          "4":
+                            - id: o_inc_10_4
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "5"
+                                  openai_model: "{openai_q10_model}"
+                                  openai_q10_ok: "true"
+                          "5":
+                            - id: o_inc_10_5
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "6"
+                                  openai_model: "{openai_q10_model}"
+                                  openai_q10_ok: "true"
+                          "6":
+                            - id: o_inc_10_6
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "7"
+                                  openai_model: "{openai_q10_model}"
+                                  openai_q10_ok: "true"
+                          "7":
+                            - id: o_inc_10_7
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "8"
+                                  openai_model: "{openai_q10_model}"
+                                  openai_q10_ok: "true"
+                          "8":
+                            - id: o_inc_10_8
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "9"
+                                  openai_model: "{openai_q10_model}"
+                                  openai_q10_ok: "true"
+                          "9":
+                            - id: o_inc_10_9
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_ok_count: "10"
+                                  openai_model: "{openai_q10_model}"
+                                  openai_q10_ok: "true"
+                        default:
+                          - id: o_inc_10_d
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                openai_ok_count: "{openai_ok_count}"
+                                openai_model: "{openai_q10_model}"
+                                openai_q10_ok: "true"
+                      - id: check_openai_q10_grounded
+                        kind: choose
+                        value: openai_q10_citation_url
+                        cases:
+                          "":
+                            - id: o_ungrd_e_10
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q10_grounded: "false"
+                          "[]":
+                            - id: o_ungrd_a_10
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q10_grounded: "false"
+                          "{}":
+                            - id: o_ungrd_o_10
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q10_grounded: "false"
+                          "null":
+                            - id: o_ungrd_n_10
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q10_grounded: "false"
+                          "false":
+                            - id: o_ungrd_f_10
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q10_grounded: "false"
+                          "true":
+                            - id: o_ungrd_t_10
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  openai_q10_grounded: "false"
+                        default:
+                          - id: o_grd_10
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                openai_q10_grounded: "true"
+          default:
+            - id: o_skip_err10
+              kind: call
+              call: values.set
+              args:
+                values:
+                  openai_ok_count: "{openai_ok_count}"
+    default:
+      - id: o_skip_10
+        kind: call
+        call: values.set
+        args:
+          values:
+            openai_ok_count: "{openai_ok_count}"
+  - id: finalize_openai_status
+    kind: choose
+    value: openai_ok_count
+    cases:
+      "1":
+        - id: o_fin_1
+          kind: call
+          call: values.set
+          args:
+            values:
+              openai_failed_count: "9"
+              openai_status: partial
+      "2":
+        - id: o_fin_2
+          kind: call
+          call: values.set
+          args:
+            values:
+              openai_failed_count: "8"
+              openai_status: partial
+      "3":
+        - id: o_fin_3
+          kind: call
+          call: values.set
+          args:
+            values:
+              openai_failed_count: "7"
+              openai_status: partial
+      "4":
+        - id: o_fin_4
+          kind: call
+          call: values.set
+          args:
+            values:
+              openai_failed_count: "6"
+              openai_status: partial
+      "5":
+        - id: o_fin_5
+          kind: call
+          call: values.set
+          args:
+            values:
+              openai_failed_count: "5"
+              openai_status: partial
+      "6":
+        - id: o_fin_6
+          kind: call
+          call: values.set
+          args:
+            values:
+              openai_failed_count: "4"
+              openai_status: partial
+      "7":
+        - id: o_fin_7
+          kind: call
+          call: values.set
+          args:
+            values:
+              openai_failed_count: "3"
+              openai_status: partial
+      "8":
+        - id: o_fin_8
+          kind: call
+          call: values.set
+          args:
+            values:
+              openai_failed_count: "2"
+              openai_status: partial
+      "9":
+        - id: o_fin_9
+          kind: call
+          call: values.set
+          args:
+            values:
+              openai_failed_count: "1"
+              openai_status: partial
+      "10":
+        - id: o_fin_10
+          kind: call
+          call: values.set
+          args:
+            values:
+              openai_failed_count: "0"
+              openai_status: ok
+    default:
+      - id: o_fin_0
+        kind: call
+        call: values.set
+        args:
+          values:
+            openai_failed_count: "10"
+            openai_status: unavailable
+  - id: count_gemini_q1
+    kind: choose
+    value: gemini_q1_http_ok
+    cases:
+      "true":
+        - id: check_gemini_q1_error
+          kind: choose
+          value: gemini_q1_error
+          cases:
+            "":
+              - id: check_gemini_q1_model
+                kind: choose
+                value: gemini_q1_model
+                cases:
+                  "":
+                    - id: g_skip_m1
+                      kind: call
+                      call: values.set
+                      args:
+                        values:
+                          gemini_ok_count: "{gemini_ok_count}"
+                default:
+                  - id: check_gemini_q1_content
+                    kind: choose
+                    value: gemini_q1_content
+                    cases:
+                      "":
+                        - id: g_skip_c1
+                          kind: call
+                          call: values.set
+                          args:
+                            values:
+                              gemini_ok_count: "{gemini_ok_count}"
+                    default:
+                      - id: g_inc_1_0
+                        kind: call
+                        call: values.set
+                        args:
+                          values:
+                            gemini_ok_count: "1"
+                            gemini_model: "{gemini_q1_model}"
+                            gemini_q1_ok: "true"
+                      - id: check_gemini_q1_grounded
+                        kind: choose
+                        value: gemini_q1_citation_url
+                        cases:
+                          "":
+                            - id: g_ungrd_e_1
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q1_grounded: "false"
+                          "[]":
+                            - id: g_ungrd_a_1
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q1_grounded: "false"
+                          "{}":
+                            - id: g_ungrd_o_1
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q1_grounded: "false"
+                          "null":
+                            - id: g_ungrd_n_1
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q1_grounded: "false"
+                          "false":
+                            - id: g_ungrd_f_1
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q1_grounded: "false"
+                          "true":
+                            - id: g_ungrd_t_1
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q1_grounded: "false"
+                        default:
+                          - id: g_grd_1
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                gemini_q1_grounded: "true"
+          default:
+            - id: g_skip_err1
+              kind: call
+              call: values.set
+              args:
+                values:
+                  gemini_ok_count: "{gemini_ok_count}"
+    default:
+      - id: g_skip_1
+        kind: call
+        call: values.set
+        args:
+          values:
+            gemini_ok_count: "{gemini_ok_count}"
+  - id: count_gemini_q2
+    kind: choose
+    value: gemini_q2_http_ok
+    cases:
+      "true":
+        - id: check_gemini_q2_error
+          kind: choose
+          value: gemini_q2_error
+          cases:
+            "":
+              - id: check_gemini_q2_model
+                kind: choose
+                value: gemini_q2_model
+                cases:
+                  "":
+                    - id: g_skip_m2
+                      kind: call
+                      call: values.set
+                      args:
+                        values:
+                          gemini_ok_count: "{gemini_ok_count}"
+                default:
+                  - id: check_gemini_q2_content
+                    kind: choose
+                    value: gemini_q2_content
+                    cases:
+                      "":
+                        - id: g_skip_c2
+                          kind: call
+                          call: values.set
+                          args:
+                            values:
+                              gemini_ok_count: "{gemini_ok_count}"
+                    default:
+                      - id: g_inc_2
+                        kind: choose
+                        value: gemini_ok_count
+                        cases:
+                          "0":
+                            - id: g_inc_2_0
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "1"
+                                  gemini_model: "{gemini_q2_model}"
+                                  gemini_q2_ok: "true"
+                          "1":
+                            - id: g_inc_2_1
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "2"
+                                  gemini_model: "{gemini_q2_model}"
+                                  gemini_q2_ok: "true"
+                        default:
+                          - id: g_inc_2_d
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                gemini_ok_count: "{gemini_ok_count}"
+                                gemini_model: "{gemini_q2_model}"
+                                gemini_q2_ok: "true"
+                      - id: check_gemini_q2_grounded
+                        kind: choose
+                        value: gemini_q2_citation_url
+                        cases:
+                          "":
+                            - id: g_ungrd_e_2
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q2_grounded: "false"
+                          "[]":
+                            - id: g_ungrd_a_2
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q2_grounded: "false"
+                          "{}":
+                            - id: g_ungrd_o_2
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q2_grounded: "false"
+                          "null":
+                            - id: g_ungrd_n_2
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q2_grounded: "false"
+                          "false":
+                            - id: g_ungrd_f_2
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q2_grounded: "false"
+                          "true":
+                            - id: g_ungrd_t_2
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q2_grounded: "false"
+                        default:
+                          - id: g_grd_2
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                gemini_q2_grounded: "true"
+          default:
+            - id: g_skip_err2
+              kind: call
+              call: values.set
+              args:
+                values:
+                  gemini_ok_count: "{gemini_ok_count}"
+    default:
+      - id: g_skip_2
+        kind: call
+        call: values.set
+        args:
+          values:
+            gemini_ok_count: "{gemini_ok_count}"
+  - id: count_gemini_q3
+    kind: choose
+    value: gemini_q3_http_ok
+    cases:
+      "true":
+        - id: check_gemini_q3_error
+          kind: choose
+          value: gemini_q3_error
+          cases:
+            "":
+              - id: check_gemini_q3_model
+                kind: choose
+                value: gemini_q3_model
+                cases:
+                  "":
+                    - id: g_skip_m3
+                      kind: call
+                      call: values.set
+                      args:
+                        values:
+                          gemini_ok_count: "{gemini_ok_count}"
+                default:
+                  - id: check_gemini_q3_content
+                    kind: choose
+                    value: gemini_q3_content
+                    cases:
+                      "":
+                        - id: g_skip_c3
+                          kind: call
+                          call: values.set
+                          args:
+                            values:
+                              gemini_ok_count: "{gemini_ok_count}"
+                    default:
+                      - id: g_inc_3
+                        kind: choose
+                        value: gemini_ok_count
+                        cases:
+                          "0":
+                            - id: g_inc_3_0
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "1"
+                                  gemini_model: "{gemini_q3_model}"
+                                  gemini_q3_ok: "true"
+                          "1":
+                            - id: g_inc_3_1
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "2"
+                                  gemini_model: "{gemini_q3_model}"
+                                  gemini_q3_ok: "true"
+                          "2":
+                            - id: g_inc_3_2
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "3"
+                                  gemini_model: "{gemini_q3_model}"
+                                  gemini_q3_ok: "true"
+                        default:
+                          - id: g_inc_3_d
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                gemini_ok_count: "{gemini_ok_count}"
+                                gemini_model: "{gemini_q3_model}"
+                                gemini_q3_ok: "true"
+                      - id: check_gemini_q3_grounded
+                        kind: choose
+                        value: gemini_q3_citation_url
+                        cases:
+                          "":
+                            - id: g_ungrd_e_3
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q3_grounded: "false"
+                          "[]":
+                            - id: g_ungrd_a_3
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q3_grounded: "false"
+                          "{}":
+                            - id: g_ungrd_o_3
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q3_grounded: "false"
+                          "null":
+                            - id: g_ungrd_n_3
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q3_grounded: "false"
+                          "false":
+                            - id: g_ungrd_f_3
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q3_grounded: "false"
+                          "true":
+                            - id: g_ungrd_t_3
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q3_grounded: "false"
+                        default:
+                          - id: g_grd_3
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                gemini_q3_grounded: "true"
+          default:
+            - id: g_skip_err3
+              kind: call
+              call: values.set
+              args:
+                values:
+                  gemini_ok_count: "{gemini_ok_count}"
+    default:
+      - id: g_skip_3
+        kind: call
+        call: values.set
+        args:
+          values:
+            gemini_ok_count: "{gemini_ok_count}"
+  - id: count_gemini_q4
+    kind: choose
+    value: gemini_q4_http_ok
+    cases:
+      "true":
+        - id: check_gemini_q4_error
+          kind: choose
+          value: gemini_q4_error
+          cases:
+            "":
+              - id: check_gemini_q4_model
+                kind: choose
+                value: gemini_q4_model
+                cases:
+                  "":
+                    - id: g_skip_m4
+                      kind: call
+                      call: values.set
+                      args:
+                        values:
+                          gemini_ok_count: "{gemini_ok_count}"
+                default:
+                  - id: check_gemini_q4_content
+                    kind: choose
+                    value: gemini_q4_content
+                    cases:
+                      "":
+                        - id: g_skip_c4
+                          kind: call
+                          call: values.set
+                          args:
+                            values:
+                              gemini_ok_count: "{gemini_ok_count}"
+                    default:
+                      - id: g_inc_4
+                        kind: choose
+                        value: gemini_ok_count
+                        cases:
+                          "0":
+                            - id: g_inc_4_0
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "1"
+                                  gemini_model: "{gemini_q4_model}"
+                                  gemini_q4_ok: "true"
+                          "1":
+                            - id: g_inc_4_1
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "2"
+                                  gemini_model: "{gemini_q4_model}"
+                                  gemini_q4_ok: "true"
+                          "2":
+                            - id: g_inc_4_2
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "3"
+                                  gemini_model: "{gemini_q4_model}"
+                                  gemini_q4_ok: "true"
+                          "3":
+                            - id: g_inc_4_3
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "4"
+                                  gemini_model: "{gemini_q4_model}"
+                                  gemini_q4_ok: "true"
+                        default:
+                          - id: g_inc_4_d
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                gemini_ok_count: "{gemini_ok_count}"
+                                gemini_model: "{gemini_q4_model}"
+                                gemini_q4_ok: "true"
+                      - id: check_gemini_q4_grounded
+                        kind: choose
+                        value: gemini_q4_citation_url
+                        cases:
+                          "":
+                            - id: g_ungrd_e_4
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q4_grounded: "false"
+                          "[]":
+                            - id: g_ungrd_a_4
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q4_grounded: "false"
+                          "{}":
+                            - id: g_ungrd_o_4
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q4_grounded: "false"
+                          "null":
+                            - id: g_ungrd_n_4
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q4_grounded: "false"
+                          "false":
+                            - id: g_ungrd_f_4
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q4_grounded: "false"
+                          "true":
+                            - id: g_ungrd_t_4
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q4_grounded: "false"
+                        default:
+                          - id: g_grd_4
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                gemini_q4_grounded: "true"
+          default:
+            - id: g_skip_err4
+              kind: call
+              call: values.set
+              args:
+                values:
+                  gemini_ok_count: "{gemini_ok_count}"
+    default:
+      - id: g_skip_4
+        kind: call
+        call: values.set
+        args:
+          values:
+            gemini_ok_count: "{gemini_ok_count}"
+  - id: count_gemini_q5
+    kind: choose
+    value: gemini_q5_http_ok
+    cases:
+      "true":
+        - id: check_gemini_q5_error
+          kind: choose
+          value: gemini_q5_error
+          cases:
+            "":
+              - id: check_gemini_q5_model
+                kind: choose
+                value: gemini_q5_model
+                cases:
+                  "":
+                    - id: g_skip_m5
+                      kind: call
+                      call: values.set
+                      args:
+                        values:
+                          gemini_ok_count: "{gemini_ok_count}"
+                default:
+                  - id: check_gemini_q5_content
+                    kind: choose
+                    value: gemini_q5_content
+                    cases:
+                      "":
+                        - id: g_skip_c5
+                          kind: call
+                          call: values.set
+                          args:
+                            values:
+                              gemini_ok_count: "{gemini_ok_count}"
+                    default:
+                      - id: g_inc_5
+                        kind: choose
+                        value: gemini_ok_count
+                        cases:
+                          "0":
+                            - id: g_inc_5_0
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "1"
+                                  gemini_model: "{gemini_q5_model}"
+                                  gemini_q5_ok: "true"
+                          "1":
+                            - id: g_inc_5_1
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "2"
+                                  gemini_model: "{gemini_q5_model}"
+                                  gemini_q5_ok: "true"
+                          "2":
+                            - id: g_inc_5_2
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "3"
+                                  gemini_model: "{gemini_q5_model}"
+                                  gemini_q5_ok: "true"
+                          "3":
+                            - id: g_inc_5_3
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "4"
+                                  gemini_model: "{gemini_q5_model}"
+                                  gemini_q5_ok: "true"
+                          "4":
+                            - id: g_inc_5_4
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "5"
+                                  gemini_model: "{gemini_q5_model}"
+                                  gemini_q5_ok: "true"
+                        default:
+                          - id: g_inc_5_d
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                gemini_ok_count: "{gemini_ok_count}"
+                                gemini_model: "{gemini_q5_model}"
+                                gemini_q5_ok: "true"
+                      - id: check_gemini_q5_grounded
+                        kind: choose
+                        value: gemini_q5_citation_url
+                        cases:
+                          "":
+                            - id: g_ungrd_e_5
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q5_grounded: "false"
+                          "[]":
+                            - id: g_ungrd_a_5
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q5_grounded: "false"
+                          "{}":
+                            - id: g_ungrd_o_5
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q5_grounded: "false"
+                          "null":
+                            - id: g_ungrd_n_5
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q5_grounded: "false"
+                          "false":
+                            - id: g_ungrd_f_5
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q5_grounded: "false"
+                          "true":
+                            - id: g_ungrd_t_5
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q5_grounded: "false"
+                        default:
+                          - id: g_grd_5
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                gemini_q5_grounded: "true"
+          default:
+            - id: g_skip_err5
+              kind: call
+              call: values.set
+              args:
+                values:
+                  gemini_ok_count: "{gemini_ok_count}"
+    default:
+      - id: g_skip_5
+        kind: call
+        call: values.set
+        args:
+          values:
+            gemini_ok_count: "{gemini_ok_count}"
+  - id: count_gemini_q6
+    kind: choose
+    value: gemini_q6_http_ok
+    cases:
+      "true":
+        - id: check_gemini_q6_error
+          kind: choose
+          value: gemini_q6_error
+          cases:
+            "":
+              - id: check_gemini_q6_model
+                kind: choose
+                value: gemini_q6_model
+                cases:
+                  "":
+                    - id: g_skip_m6
+                      kind: call
+                      call: values.set
+                      args:
+                        values:
+                          gemini_ok_count: "{gemini_ok_count}"
+                default:
+                  - id: check_gemini_q6_content
+                    kind: choose
+                    value: gemini_q6_content
+                    cases:
+                      "":
+                        - id: g_skip_c6
+                          kind: call
+                          call: values.set
+                          args:
+                            values:
+                              gemini_ok_count: "{gemini_ok_count}"
+                    default:
+                      - id: g_inc_6
+                        kind: choose
+                        value: gemini_ok_count
+                        cases:
+                          "0":
+                            - id: g_inc_6_0
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "1"
+                                  gemini_model: "{gemini_q6_model}"
+                                  gemini_q6_ok: "true"
+                          "1":
+                            - id: g_inc_6_1
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "2"
+                                  gemini_model: "{gemini_q6_model}"
+                                  gemini_q6_ok: "true"
+                          "2":
+                            - id: g_inc_6_2
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "3"
+                                  gemini_model: "{gemini_q6_model}"
+                                  gemini_q6_ok: "true"
+                          "3":
+                            - id: g_inc_6_3
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "4"
+                                  gemini_model: "{gemini_q6_model}"
+                                  gemini_q6_ok: "true"
+                          "4":
+                            - id: g_inc_6_4
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "5"
+                                  gemini_model: "{gemini_q6_model}"
+                                  gemini_q6_ok: "true"
+                          "5":
+                            - id: g_inc_6_5
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "6"
+                                  gemini_model: "{gemini_q6_model}"
+                                  gemini_q6_ok: "true"
+                        default:
+                          - id: g_inc_6_d
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                gemini_ok_count: "{gemini_ok_count}"
+                                gemini_model: "{gemini_q6_model}"
+                                gemini_q6_ok: "true"
+                      - id: check_gemini_q6_grounded
+                        kind: choose
+                        value: gemini_q6_citation_url
+                        cases:
+                          "":
+                            - id: g_ungrd_e_6
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q6_grounded: "false"
+                          "[]":
+                            - id: g_ungrd_a_6
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q6_grounded: "false"
+                          "{}":
+                            - id: g_ungrd_o_6
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q6_grounded: "false"
+                          "null":
+                            - id: g_ungrd_n_6
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q6_grounded: "false"
+                          "false":
+                            - id: g_ungrd_f_6
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q6_grounded: "false"
+                          "true":
+                            - id: g_ungrd_t_6
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q6_grounded: "false"
+                        default:
+                          - id: g_grd_6
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                gemini_q6_grounded: "true"
+          default:
+            - id: g_skip_err6
+              kind: call
+              call: values.set
+              args:
+                values:
+                  gemini_ok_count: "{gemini_ok_count}"
+    default:
+      - id: g_skip_6
+        kind: call
+        call: values.set
+        args:
+          values:
+            gemini_ok_count: "{gemini_ok_count}"
+  - id: count_gemini_q7
+    kind: choose
+    value: gemini_q7_http_ok
+    cases:
+      "true":
+        - id: check_gemini_q7_error
+          kind: choose
+          value: gemini_q7_error
+          cases:
+            "":
+              - id: check_gemini_q7_model
+                kind: choose
+                value: gemini_q7_model
+                cases:
+                  "":
+                    - id: g_skip_m7
+                      kind: call
+                      call: values.set
+                      args:
+                        values:
+                          gemini_ok_count: "{gemini_ok_count}"
+                default:
+                  - id: check_gemini_q7_content
+                    kind: choose
+                    value: gemini_q7_content
+                    cases:
+                      "":
+                        - id: g_skip_c7
+                          kind: call
+                          call: values.set
+                          args:
+                            values:
+                              gemini_ok_count: "{gemini_ok_count}"
+                    default:
+                      - id: g_inc_7
+                        kind: choose
+                        value: gemini_ok_count
+                        cases:
+                          "0":
+                            - id: g_inc_7_0
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "1"
+                                  gemini_model: "{gemini_q7_model}"
+                                  gemini_q7_ok: "true"
+                          "1":
+                            - id: g_inc_7_1
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "2"
+                                  gemini_model: "{gemini_q7_model}"
+                                  gemini_q7_ok: "true"
+                          "2":
+                            - id: g_inc_7_2
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "3"
+                                  gemini_model: "{gemini_q7_model}"
+                                  gemini_q7_ok: "true"
+                          "3":
+                            - id: g_inc_7_3
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "4"
+                                  gemini_model: "{gemini_q7_model}"
+                                  gemini_q7_ok: "true"
+                          "4":
+                            - id: g_inc_7_4
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "5"
+                                  gemini_model: "{gemini_q7_model}"
+                                  gemini_q7_ok: "true"
+                          "5":
+                            - id: g_inc_7_5
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "6"
+                                  gemini_model: "{gemini_q7_model}"
+                                  gemini_q7_ok: "true"
+                          "6":
+                            - id: g_inc_7_6
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "7"
+                                  gemini_model: "{gemini_q7_model}"
+                                  gemini_q7_ok: "true"
+                        default:
+                          - id: g_inc_7_d
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                gemini_ok_count: "{gemini_ok_count}"
+                                gemini_model: "{gemini_q7_model}"
+                                gemini_q7_ok: "true"
+                      - id: check_gemini_q7_grounded
+                        kind: choose
+                        value: gemini_q7_citation_url
+                        cases:
+                          "":
+                            - id: g_ungrd_e_7
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q7_grounded: "false"
+                          "[]":
+                            - id: g_ungrd_a_7
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q7_grounded: "false"
+                          "{}":
+                            - id: g_ungrd_o_7
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q7_grounded: "false"
+                          "null":
+                            - id: g_ungrd_n_7
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q7_grounded: "false"
+                          "false":
+                            - id: g_ungrd_f_7
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q7_grounded: "false"
+                          "true":
+                            - id: g_ungrd_t_7
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q7_grounded: "false"
+                        default:
+                          - id: g_grd_7
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                gemini_q7_grounded: "true"
+          default:
+            - id: g_skip_err7
+              kind: call
+              call: values.set
+              args:
+                values:
+                  gemini_ok_count: "{gemini_ok_count}"
+    default:
+      - id: g_skip_7
+        kind: call
+        call: values.set
+        args:
+          values:
+            gemini_ok_count: "{gemini_ok_count}"
+  - id: count_gemini_q8
+    kind: choose
+    value: gemini_q8_http_ok
+    cases:
+      "true":
+        - id: check_gemini_q8_error
+          kind: choose
+          value: gemini_q8_error
+          cases:
+            "":
+              - id: check_gemini_q8_model
+                kind: choose
+                value: gemini_q8_model
+                cases:
+                  "":
+                    - id: g_skip_m8
+                      kind: call
+                      call: values.set
+                      args:
+                        values:
+                          gemini_ok_count: "{gemini_ok_count}"
+                default:
+                  - id: check_gemini_q8_content
+                    kind: choose
+                    value: gemini_q8_content
+                    cases:
+                      "":
+                        - id: g_skip_c8
+                          kind: call
+                          call: values.set
+                          args:
+                            values:
+                              gemini_ok_count: "{gemini_ok_count}"
+                    default:
+                      - id: g_inc_8
+                        kind: choose
+                        value: gemini_ok_count
+                        cases:
+                          "0":
+                            - id: g_inc_8_0
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "1"
+                                  gemini_model: "{gemini_q8_model}"
+                                  gemini_q8_ok: "true"
+                          "1":
+                            - id: g_inc_8_1
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "2"
+                                  gemini_model: "{gemini_q8_model}"
+                                  gemini_q8_ok: "true"
+                          "2":
+                            - id: g_inc_8_2
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "3"
+                                  gemini_model: "{gemini_q8_model}"
+                                  gemini_q8_ok: "true"
+                          "3":
+                            - id: g_inc_8_3
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "4"
+                                  gemini_model: "{gemini_q8_model}"
+                                  gemini_q8_ok: "true"
+                          "4":
+                            - id: g_inc_8_4
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "5"
+                                  gemini_model: "{gemini_q8_model}"
+                                  gemini_q8_ok: "true"
+                          "5":
+                            - id: g_inc_8_5
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "6"
+                                  gemini_model: "{gemini_q8_model}"
+                                  gemini_q8_ok: "true"
+                          "6":
+                            - id: g_inc_8_6
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "7"
+                                  gemini_model: "{gemini_q8_model}"
+                                  gemini_q8_ok: "true"
+                          "7":
+                            - id: g_inc_8_7
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "8"
+                                  gemini_model: "{gemini_q8_model}"
+                                  gemini_q8_ok: "true"
+                        default:
+                          - id: g_inc_8_d
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                gemini_ok_count: "{gemini_ok_count}"
+                                gemini_model: "{gemini_q8_model}"
+                                gemini_q8_ok: "true"
+                      - id: check_gemini_q8_grounded
+                        kind: choose
+                        value: gemini_q8_citation_url
+                        cases:
+                          "":
+                            - id: g_ungrd_e_8
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q8_grounded: "false"
+                          "[]":
+                            - id: g_ungrd_a_8
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q8_grounded: "false"
+                          "{}":
+                            - id: g_ungrd_o_8
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q8_grounded: "false"
+                          "null":
+                            - id: g_ungrd_n_8
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q8_grounded: "false"
+                          "false":
+                            - id: g_ungrd_f_8
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q8_grounded: "false"
+                          "true":
+                            - id: g_ungrd_t_8
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q8_grounded: "false"
+                        default:
+                          - id: g_grd_8
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                gemini_q8_grounded: "true"
+          default:
+            - id: g_skip_err8
+              kind: call
+              call: values.set
+              args:
+                values:
+                  gemini_ok_count: "{gemini_ok_count}"
+    default:
+      - id: g_skip_8
+        kind: call
+        call: values.set
+        args:
+          values:
+            gemini_ok_count: "{gemini_ok_count}"
+  - id: count_gemini_q9
+    kind: choose
+    value: gemini_q9_http_ok
+    cases:
+      "true":
+        - id: check_gemini_q9_error
+          kind: choose
+          value: gemini_q9_error
+          cases:
+            "":
+              - id: check_gemini_q9_model
+                kind: choose
+                value: gemini_q9_model
+                cases:
+                  "":
+                    - id: g_skip_m9
+                      kind: call
+                      call: values.set
+                      args:
+                        values:
+                          gemini_ok_count: "{gemini_ok_count}"
+                default:
+                  - id: check_gemini_q9_content
+                    kind: choose
+                    value: gemini_q9_content
+                    cases:
+                      "":
+                        - id: g_skip_c9
+                          kind: call
+                          call: values.set
+                          args:
+                            values:
+                              gemini_ok_count: "{gemini_ok_count}"
+                    default:
+                      - id: g_inc_9
+                        kind: choose
+                        value: gemini_ok_count
+                        cases:
+                          "0":
+                            - id: g_inc_9_0
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "1"
+                                  gemini_model: "{gemini_q9_model}"
+                                  gemini_q9_ok: "true"
+                          "1":
+                            - id: g_inc_9_1
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "2"
+                                  gemini_model: "{gemini_q9_model}"
+                                  gemini_q9_ok: "true"
+                          "2":
+                            - id: g_inc_9_2
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "3"
+                                  gemini_model: "{gemini_q9_model}"
+                                  gemini_q9_ok: "true"
+                          "3":
+                            - id: g_inc_9_3
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "4"
+                                  gemini_model: "{gemini_q9_model}"
+                                  gemini_q9_ok: "true"
+                          "4":
+                            - id: g_inc_9_4
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "5"
+                                  gemini_model: "{gemini_q9_model}"
+                                  gemini_q9_ok: "true"
+                          "5":
+                            - id: g_inc_9_5
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "6"
+                                  gemini_model: "{gemini_q9_model}"
+                                  gemini_q9_ok: "true"
+                          "6":
+                            - id: g_inc_9_6
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "7"
+                                  gemini_model: "{gemini_q9_model}"
+                                  gemini_q9_ok: "true"
+                          "7":
+                            - id: g_inc_9_7
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "8"
+                                  gemini_model: "{gemini_q9_model}"
+                                  gemini_q9_ok: "true"
+                          "8":
+                            - id: g_inc_9_8
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "9"
+                                  gemini_model: "{gemini_q9_model}"
+                                  gemini_q9_ok: "true"
+                        default:
+                          - id: g_inc_9_d
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                gemini_ok_count: "{gemini_ok_count}"
+                                gemini_model: "{gemini_q9_model}"
+                                gemini_q9_ok: "true"
+                      - id: check_gemini_q9_grounded
+                        kind: choose
+                        value: gemini_q9_citation_url
+                        cases:
+                          "":
+                            - id: g_ungrd_e_9
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q9_grounded: "false"
+                          "[]":
+                            - id: g_ungrd_a_9
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q9_grounded: "false"
+                          "{}":
+                            - id: g_ungrd_o_9
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q9_grounded: "false"
+                          "null":
+                            - id: g_ungrd_n_9
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q9_grounded: "false"
+                          "false":
+                            - id: g_ungrd_f_9
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q9_grounded: "false"
+                          "true":
+                            - id: g_ungrd_t_9
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q9_grounded: "false"
+                        default:
+                          - id: g_grd_9
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                gemini_q9_grounded: "true"
+          default:
+            - id: g_skip_err9
+              kind: call
+              call: values.set
+              args:
+                values:
+                  gemini_ok_count: "{gemini_ok_count}"
+    default:
+      - id: g_skip_9
+        kind: call
+        call: values.set
+        args:
+          values:
+            gemini_ok_count: "{gemini_ok_count}"
+  - id: count_gemini_q10
+    kind: choose
+    value: gemini_q10_http_ok
+    cases:
+      "true":
+        - id: check_gemini_q10_error
+          kind: choose
+          value: gemini_q10_error
+          cases:
+            "":
+              - id: check_gemini_q10_model
+                kind: choose
+                value: gemini_q10_model
+                cases:
+                  "":
+                    - id: g_skip_m10
+                      kind: call
+                      call: values.set
+                      args:
+                        values:
+                          gemini_ok_count: "{gemini_ok_count}"
+                default:
+                  - id: check_gemini_q10_content
+                    kind: choose
+                    value: gemini_q10_content
+                    cases:
+                      "":
+                        - id: g_skip_c10
+                          kind: call
+                          call: values.set
+                          args:
+                            values:
+                              gemini_ok_count: "{gemini_ok_count}"
+                    default:
+                      - id: g_inc_10
+                        kind: choose
+                        value: gemini_ok_count
+                        cases:
+                          "0":
+                            - id: g_inc_10_0
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "1"
+                                  gemini_model: "{gemini_q10_model}"
+                                  gemini_q10_ok: "true"
+                          "1":
+                            - id: g_inc_10_1
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "2"
+                                  gemini_model: "{gemini_q10_model}"
+                                  gemini_q10_ok: "true"
+                          "2":
+                            - id: g_inc_10_2
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "3"
+                                  gemini_model: "{gemini_q10_model}"
+                                  gemini_q10_ok: "true"
+                          "3":
+                            - id: g_inc_10_3
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "4"
+                                  gemini_model: "{gemini_q10_model}"
+                                  gemini_q10_ok: "true"
+                          "4":
+                            - id: g_inc_10_4
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "5"
+                                  gemini_model: "{gemini_q10_model}"
+                                  gemini_q10_ok: "true"
+                          "5":
+                            - id: g_inc_10_5
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "6"
+                                  gemini_model: "{gemini_q10_model}"
+                                  gemini_q10_ok: "true"
+                          "6":
+                            - id: g_inc_10_6
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "7"
+                                  gemini_model: "{gemini_q10_model}"
+                                  gemini_q10_ok: "true"
+                          "7":
+                            - id: g_inc_10_7
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "8"
+                                  gemini_model: "{gemini_q10_model}"
+                                  gemini_q10_ok: "true"
+                          "8":
+                            - id: g_inc_10_8
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "9"
+                                  gemini_model: "{gemini_q10_model}"
+                                  gemini_q10_ok: "true"
+                          "9":
+                            - id: g_inc_10_9
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_ok_count: "10"
+                                  gemini_model: "{gemini_q10_model}"
+                                  gemini_q10_ok: "true"
+                        default:
+                          - id: g_inc_10_d
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                gemini_ok_count: "{gemini_ok_count}"
+                                gemini_model: "{gemini_q10_model}"
+                                gemini_q10_ok: "true"
+                      - id: check_gemini_q10_grounded
+                        kind: choose
+                        value: gemini_q10_citation_url
+                        cases:
+                          "":
+                            - id: g_ungrd_e_10
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q10_grounded: "false"
+                          "[]":
+                            - id: g_ungrd_a_10
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q10_grounded: "false"
+                          "{}":
+                            - id: g_ungrd_o_10
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q10_grounded: "false"
+                          "null":
+                            - id: g_ungrd_n_10
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q10_grounded: "false"
+                          "false":
+                            - id: g_ungrd_f_10
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q10_grounded: "false"
+                          "true":
+                            - id: g_ungrd_t_10
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  gemini_q10_grounded: "false"
+                        default:
+                          - id: g_grd_10
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                gemini_q10_grounded: "true"
+          default:
+            - id: g_skip_err10
+              kind: call
+              call: values.set
+              args:
+                values:
+                  gemini_ok_count: "{gemini_ok_count}"
+    default:
+      - id: g_skip_10
+        kind: call
+        call: values.set
+        args:
+          values:
+            gemini_ok_count: "{gemini_ok_count}"
+  - id: finalize_gemini_status
+    kind: choose
+    value: gemini_ok_count
+    cases:
+      "1":
+        - id: g_fin_1
+          kind: call
+          call: values.set
+          args:
+            values:
+              gemini_failed_count: "9"
+              gemini_status: partial
+      "2":
+        - id: g_fin_2
+          kind: call
+          call: values.set
+          args:
+            values:
+              gemini_failed_count: "8"
+              gemini_status: partial
+      "3":
+        - id: g_fin_3
+          kind: call
+          call: values.set
+          args:
+            values:
+              gemini_failed_count: "7"
+              gemini_status: partial
+      "4":
+        - id: g_fin_4
+          kind: call
+          call: values.set
+          args:
+            values:
+              gemini_failed_count: "6"
+              gemini_status: partial
+      "5":
+        - id: g_fin_5
+          kind: call
+          call: values.set
+          args:
+            values:
+              gemini_failed_count: "5"
+              gemini_status: partial
+      "6":
+        - id: g_fin_6
+          kind: call
+          call: values.set
+          args:
+            values:
+              gemini_failed_count: "4"
+              gemini_status: partial
+      "7":
+        - id: g_fin_7
+          kind: call
+          call: values.set
+          args:
+            values:
+              gemini_failed_count: "3"
+              gemini_status: partial
+      "8":
+        - id: g_fin_8
+          kind: call
+          call: values.set
+          args:
+            values:
+              gemini_failed_count: "2"
+              gemini_status: partial
+      "9":
+        - id: g_fin_9
+          kind: call
+          call: values.set
+          args:
+            values:
+              gemini_failed_count: "1"
+              gemini_status: partial
+      "10":
+        - id: g_fin_10
+          kind: call
+          call: values.set
+          args:
+            values:
+              gemini_failed_count: "0"
+              gemini_status: ok
+    default:
+      - id: g_fin_0
+        kind: call
+        call: values.set
+        args:
+          values:
+            gemini_failed_count: "10"
+            gemini_status: unavailable
+  - id: persist_aeo_artifact_db
+    kind: call
+    call: artifacts.db_op
+    retries: 0
+    args:
+      artifactId: "{growth_artifact_id}"
+      op: set
+      path: aeo/latest
+      data:
+        weekDate: "{week_date}"
+        brandName: "{brand_name}"
+        siteUrl: "{site_url}"
+        questionCount: 10
+        questions:
+          - "{aeo_q1}"
+          - "{aeo_q2}"
+          - "{aeo_q3}"
+          - "{aeo_q4}"
+          - "{aeo_q5}"
+          - "{aeo_q6}"
+          - "{aeo_q7}"
+          - "{aeo_q8}"
+          - "{aeo_q9}"
+          - "{aeo_q10}"
+        results:
+          - index: 1
+            question: "{aeo_q1}"
+            openai_online:
+              ok: "{openai_q1_ok}"
+              grounded: "{openai_q1_grounded}"
+              model: "{openai_q1_model}"
+              citationUrls:
+                - "{openai_q1_citation_url}"
+                - "{openai_q1_citation_url_2}"
+                - "{openai_q1_citation_url_3}"
+              answer: "{openai_q1_content}"
+            gemini_online:
+              ok: "{gemini_q1_ok}"
+              grounded: "{gemini_q1_grounded}"
+              model: "{gemini_q1_model}"
+              citationUrls:
+                - "{gemini_q1_citation_url}"
+                - "{gemini_q1_citation_url_2}"
+                - "{gemini_q1_citation_url_3}"
+              answer: "{gemini_q1_content}"
+          - index: 2
+            question: "{aeo_q2}"
+            openai_online:
+              ok: "{openai_q2_ok}"
+              grounded: "{openai_q2_grounded}"
+              model: "{openai_q2_model}"
+              citationUrls:
+                - "{openai_q2_citation_url}"
+                - "{openai_q2_citation_url_2}"
+                - "{openai_q2_citation_url_3}"
+              answer: "{openai_q2_content}"
+            gemini_online:
+              ok: "{gemini_q2_ok}"
+              grounded: "{gemini_q2_grounded}"
+              model: "{gemini_q2_model}"
+              citationUrls:
+                - "{gemini_q2_citation_url}"
+                - "{gemini_q2_citation_url_2}"
+                - "{gemini_q2_citation_url_3}"
+              answer: "{gemini_q2_content}"
+          - index: 3
+            question: "{aeo_q3}"
+            openai_online:
+              ok: "{openai_q3_ok}"
+              grounded: "{openai_q3_grounded}"
+              model: "{openai_q3_model}"
+              citationUrls:
+                - "{openai_q3_citation_url}"
+                - "{openai_q3_citation_url_2}"
+                - "{openai_q3_citation_url_3}"
+              answer: "{openai_q3_content}"
+            gemini_online:
+              ok: "{gemini_q3_ok}"
+              grounded: "{gemini_q3_grounded}"
+              model: "{gemini_q3_model}"
+              citationUrls:
+                - "{gemini_q3_citation_url}"
+                - "{gemini_q3_citation_url_2}"
+                - "{gemini_q3_citation_url_3}"
+              answer: "{gemini_q3_content}"
+          - index: 4
+            question: "{aeo_q4}"
+            openai_online:
+              ok: "{openai_q4_ok}"
+              grounded: "{openai_q4_grounded}"
+              model: "{openai_q4_model}"
+              citationUrls:
+                - "{openai_q4_citation_url}"
+                - "{openai_q4_citation_url_2}"
+                - "{openai_q4_citation_url_3}"
+              answer: "{openai_q4_content}"
+            gemini_online:
+              ok: "{gemini_q4_ok}"
+              grounded: "{gemini_q4_grounded}"
+              model: "{gemini_q4_model}"
+              citationUrls:
+                - "{gemini_q4_citation_url}"
+                - "{gemini_q4_citation_url_2}"
+                - "{gemini_q4_citation_url_3}"
+              answer: "{gemini_q4_content}"
+          - index: 5
+            question: "{aeo_q5}"
+            openai_online:
+              ok: "{openai_q5_ok}"
+              grounded: "{openai_q5_grounded}"
+              model: "{openai_q5_model}"
+              citationUrls:
+                - "{openai_q5_citation_url}"
+                - "{openai_q5_citation_url_2}"
+                - "{openai_q5_citation_url_3}"
+              answer: "{openai_q5_content}"
+            gemini_online:
+              ok: "{gemini_q5_ok}"
+              grounded: "{gemini_q5_grounded}"
+              model: "{gemini_q5_model}"
+              citationUrls:
+                - "{gemini_q5_citation_url}"
+                - "{gemini_q5_citation_url_2}"
+                - "{gemini_q5_citation_url_3}"
+              answer: "{gemini_q5_content}"
+          - index: 6
+            question: "{aeo_q6}"
+            openai_online:
+              ok: "{openai_q6_ok}"
+              grounded: "{openai_q6_grounded}"
+              model: "{openai_q6_model}"
+              citationUrls:
+                - "{openai_q6_citation_url}"
+                - "{openai_q6_citation_url_2}"
+                - "{openai_q6_citation_url_3}"
+              answer: "{openai_q6_content}"
+            gemini_online:
+              ok: "{gemini_q6_ok}"
+              grounded: "{gemini_q6_grounded}"
+              model: "{gemini_q6_model}"
+              citationUrls:
+                - "{gemini_q6_citation_url}"
+                - "{gemini_q6_citation_url_2}"
+                - "{gemini_q6_citation_url_3}"
+              answer: "{gemini_q6_content}"
+          - index: 7
+            question: "{aeo_q7}"
+            openai_online:
+              ok: "{openai_q7_ok}"
+              grounded: "{openai_q7_grounded}"
+              model: "{openai_q7_model}"
+              citationUrls:
+                - "{openai_q7_citation_url}"
+                - "{openai_q7_citation_url_2}"
+                - "{openai_q7_citation_url_3}"
+              answer: "{openai_q7_content}"
+            gemini_online:
+              ok: "{gemini_q7_ok}"
+              grounded: "{gemini_q7_grounded}"
+              model: "{gemini_q7_model}"
+              citationUrls:
+                - "{gemini_q7_citation_url}"
+                - "{gemini_q7_citation_url_2}"
+                - "{gemini_q7_citation_url_3}"
+              answer: "{gemini_q7_content}"
+          - index: 8
+            question: "{aeo_q8}"
+            openai_online:
+              ok: "{openai_q8_ok}"
+              grounded: "{openai_q8_grounded}"
+              model: "{openai_q8_model}"
+              citationUrls:
+                - "{openai_q8_citation_url}"
+                - "{openai_q8_citation_url_2}"
+                - "{openai_q8_citation_url_3}"
+              answer: "{openai_q8_content}"
+            gemini_online:
+              ok: "{gemini_q8_ok}"
+              grounded: "{gemini_q8_grounded}"
+              model: "{gemini_q8_model}"
+              citationUrls:
+                - "{gemini_q8_citation_url}"
+                - "{gemini_q8_citation_url_2}"
+                - "{gemini_q8_citation_url_3}"
+              answer: "{gemini_q8_content}"
+          - index: 9
+            question: "{aeo_q9}"
+            openai_online:
+              ok: "{openai_q9_ok}"
+              grounded: "{openai_q9_grounded}"
+              model: "{openai_q9_model}"
+              citationUrls:
+                - "{openai_q9_citation_url}"
+                - "{openai_q9_citation_url_2}"
+                - "{openai_q9_citation_url_3}"
+              answer: "{openai_q9_content}"
+            gemini_online:
+              ok: "{gemini_q9_ok}"
+              grounded: "{gemini_q9_grounded}"
+              model: "{gemini_q9_model}"
+              citationUrls:
+                - "{gemini_q9_citation_url}"
+                - "{gemini_q9_citation_url_2}"
+                - "{gemini_q9_citation_url_3}"
+              answer: "{gemini_q9_content}"
+          - index: 10
+            question: "{aeo_q10}"
+            openai_online:
+              ok: "{openai_q10_ok}"
+              grounded: "{openai_q10_grounded}"
+              model: "{openai_q10_model}"
+              citationUrls:
+                - "{openai_q10_citation_url}"
+                - "{openai_q10_citation_url_2}"
+                - "{openai_q10_citation_url_3}"
+              answer: "{openai_q10_content}"
+            gemini_online:
+              ok: "{gemini_q10_ok}"
+              grounded: "{gemini_q10_grounded}"
+              model: "{gemini_q10_model}"
+              citationUrls:
+                - "{gemini_q10_citation_url}"
+                - "{gemini_q10_citation_url_2}"
+                - "{gemini_q10_citation_url_3}"
+              answer: "{gemini_q10_content}"
+        engines:
+          openai_online:
+            status: "{openai_status}"
+            successfulProbes: "{openai_ok_count}"
+            failedProbes: "{openai_failed_count}"
+            model: "{openai_model}"
+          gemini_online:
+            status: "{gemini_status}"
+            successfulProbes: "{gemini_ok_count}"
+            failedProbes: "{gemini_failed_count}"
+            model: "{gemini_model}"

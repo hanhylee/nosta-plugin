@@ -1,0 +1,10 @@
+{
+  "name": "nosta",
+  "version": "0.7.17",
+  "description": "Manage Living Artifacts, workflows and inbox decisions through Nosta Remote MCP.",
+  "mcpServers": {
+    "nosta": {
+      "httpUrl": "https://app.nosta.dev/mcp"
+    }
+  }
+}

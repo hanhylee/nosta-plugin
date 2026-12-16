@@ -1,0 +1,117 @@
+name: run_daily_growth_pulse
+version: 1
+workspace: growth
+description: Daily 08:00 UTC growth telemetry pulse ($0 VM starts) composing 5 fault-isolated parallel collectors with serialized D1 persistence and outcomes sync.
+defaults:
+  where: cloud
+schedule:
+  cron: "0 8 * * *"
+  enabled: true
+values:
+  growth_db_id: ""
+  growth_db_name: "growth"
+  growth_artifact_id: "art_growth_os"
+  nosta_org_id: ""
+  plg_mode: "org"
+  npm_package: ""
+  github_repo: ""
+  hn_query: ""
+  hn_min_points: "20"
+  gsc_site_url: ""
+  gsc_oauth_client_id: ""
+  gsc_start_date: ""
+  gsc_end_date: ""
+  x_username: ""
+  pulse_date: ""
+steps:
+  - id: capture_pulse_run_id
+    kind: call
+    call: values.set
+    args:
+      values:
+        pulse_run_id: "{run}"
+  - id: resolve_pulse_date
+    kind: choose
+    value: pulse_date
+    cases:
+      "":
+        - id: default_pulse_date
+          kind: call
+          call: values.set
+          args:
+            values:
+              pulse_date: "{today_utc}"
+    default:
+      - id: keep_pulse_date
+        kind: call
+        call: values.set
+        args:
+          values:
+            pulse_date: "{pulse_date}"
+  - id: resolve_gsc_start_date
+    kind: choose
+    value: gsc_start_date
+    cases:
+      "":
+        - id: default_gsc_start_date
+          kind: call
+          call: values.set
+          args:
+            values:
+              gsc_start_date: "{date_7d_ago_utc}"
+    default:
+      - id: keep_gsc_start_date
+        kind: call
+        call: values.set
+        args:
+          values:
+            gsc_start_date: "{gsc_start_date}"
+  - id: resolve_gsc_end_date
+    kind: choose
+    value: gsc_end_date
+    cases:
+      "":
+        - id: default_gsc_end_date
+          kind: call
+          call: values.set
+          args:
+            values:
+              gsc_end_date: "{today_utc}"
+    default:
+      - id: keep_gsc_end_date
+        kind: call
+        call: values.set
+        args:
+          values:
+            gsc_end_date: "{gsc_end_date}"
+  - id: collect_sources
+    kind: parallel
+    steps:
+      - id: run_collect_github
+        kind: flow
+        name: collect_github
+        workspace: growth
+      - id: run_collect_hn
+        kind: flow
+        name: collect_hn
+        workspace: growth
+      - id: run_collect_search_console
+        kind: flow
+        name: collect_search_console
+        workspace: growth
+      - id: run_collect_x_owned
+        kind: flow
+        name: collect_x_owned
+        workspace: growth
+      - id: run_collect_plg_signals
+        kind: flow
+        name: collect_plg_signals
+        workspace: growth
+  - id: run_persist_and_score
+    kind: flow
+    name: persist_and_score
+    workspace: growth
+  - id: run_sync_outcomes
+    kind: flow
+    name: sync_outcomes
+    workspace: growth

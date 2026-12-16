@@ -1,44 +1,38 @@
 ---
 
 name: closing-a-node
-description: Close an implementation milestone cleanly: run timed tests and linters, run one unified fresh Ship Review, sync with origin/staging, push, and update the bound Flow Diff and single Ship tab.
+description: Close milestone: timed gates, fresh Ship Review, staging sync, push, Flow Diff & Ship tab.
 ---
-
-# Closing a milestone
 
 ## Covers
 
-- Running targeted and full verification gates with measured wall-clock durations before push.
-- Running **one unified, fresh, read-only Ship Review** (covering code quality, test rigor, and Ship proof freshness) and fixing blocking findings.
-- Syncing with `origin/staging`, pushing the branch, and updating the bound Nosta Flow's `difit` `diff` tab and single `ship` tab (`slot: "ship"`).
+- Timed gates, single fresh Ship Review, `origin/staging` sync, push, Flow `diff`/`ship`.
 
 ## Actions
 
-0. Read any project-specific extension (`.nosta/skill-steps/closing-a-node.md`) first.
-1. Run the affected test suite and repo lint/typecheck gates via `nosta time -- <cmd>` so wall-clock timings are recorded.
-2. Run any configured eval cases for prompt/agent changes (`running-evals`).
-3. Capture primary `ProofBundle` evidence (`nosta proof capture|capture-visual|capture-schema|capture-bench`) for every High/Medium changed surface at the current `HEAD`.
-4. Sync with the latest `origin/staging` (`git fetch origin staging` and merge `origin/staging` if behind), verify there are no signature regressions or conflicts, and re-run required verification gates at the new `HEAD`.
-5. Run **one unified, fresh, read-only Ship Review** (`nosta run review` — auditing production code, added/changed tests, and Ship proof freshness together) until zero blocking (`P1`/`P2`) findings remain. Fix in-scope findings cleanly, refresh affected proofs, re-run timed gates, and keep review passes bounded (declining a blocking finding requires explicit owner confirmation and a concrete technical rationale).
-6. Push the branch (`git push origin HEAD`).
-7. Sync the cumulative `difit` diff and timed check results to the bound Nosta Flow (`nosta flow sync --json '<json>'`) and publish the single `ship` tab (`slot: "ship"`, `--proof-file <bundle.json>`) via `nosta artifact guide` + `nosta artifact publish --json '<json>'`.
-8. Proceed to `shipping-a-flow` to classify risk (`nosta classify-risk --base origin/staging --gate ship`) and either auto-merge (`leaf`/`medium`) into `staging` or pause for human approval (`critical`).
+0. Read `.nosta/skill-steps/closing-a-node.md`.
+1. Run affected tests + lint/typecheck via `nosta time` (timings) + prompt/agent evals (`running-evals`).
+2. Capture `ProofBundle` (`nosta proof capture|capture-visual|capture-schema|capture-bench`) for every applicable category/changed surface at `HEAD`.
+3. Sync `origin/staging` (`git fetch origin staging`, merge if behind); verify zero signature regressions/conflicts; rerun gates at `HEAD`.
+4. Draft single Ship dossier post-gates. Each round, 1 fresh neutral read-only reviewer gets only base-to-HEAD diff, Spec+refs, raw dossier (captures+gate output) — no author history/steering/prior findings/fix summaries. Run `nosta run review` (`reviewing-code-quality`) auditing code, tests, proof completeness/adequacy. Block: P0/P1 always; P2 rounds 1–2 (advisory 3+); missing/stale/insufficient required evidence always. Post-fix: rerun gates, refresh evidence, re-review whole build.
+5. Push (`git push origin HEAD`). Follow `build-artifact` (layout+visual review); sync cumulative `difit` diff + timings (`nosta flow sync`); publish `ship` (`slot: "ship"`, `--proof-file <bundle.json>`) via `nosta artifact guide` + publish.
+6. → `shipping-a-flow` (authorized staging delivery). On `HEAD`/base change: refresh proof, rerun timed checks+review, re-verify pre-merge.
 
 ## Tools
 
-| Tool                                                                         | Responsible for                                                              |
-| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `nosta time [--log <path>] [--category <name>] -- <cmd>`                     | Running tests, lint, and typecheck gates with recorded wall-clock durations  |
-| `nosta run review`                                                           | Running the single unified fresh-context Ship Review flow on the branch diff |
-| `nosta flow sync --json '<json>'` / `nosta artifact publish --json '<json>'` | Syncing cumulative `difit` diffs, check timings, and the single `ship` tab   |
+| Tool                                                                         | For                    |
+| ---------------------------------------------------------------------------- | ---------------------- |
+| `nosta time [--log <path>] [--category <name>] -- <cmd>`                     | Timed gates            |
+| `nosta run review`                                                           | Ship Review            |
+| `nosta flow sync --json '<json>'` / `nosta artifact publish --json '<json>'` | `difit`/timings/`ship` |
 
 ## References
 
-Project installs place standards under `.nosta/standards/<name>.md`; global installs place them under `~/.nosta/standards/<name>.md`.
+Proj `.nosta/standards/<name>.md`; global `~/.nosta/standards/<name>.md`.
 
-| Document                                 | Holds                                                      |
-| ---------------------------------------- | ---------------------------------------------------------- |
-| `.nosta/standards/build-and-refactor.md` | Worktree hygiene, merge sync, and incremental delivery     |
-| `.nosta/standards/code-review.md`        | Unified Ship Review protocol, severities, and triage       |
-| `.nosta/standards/testing.md`            | Behaviour-first test verification                          |
-| `.nosta/standards/evidence.md`           | Single `ship` tab (`slot: "ship"`) and `ProofBundle` rules |
+| Doc                                      | Holds                         |
+| ---------------------------------------- | ----------------------------- |
+| `.nosta/standards/build-and-refactor.md` | Worktrees, sync, delivery     |
+| `.nosta/standards/code-review.md`        | Review, severities            |
+| `.nosta/standards/testing.md`            | Behaviour tests               |
+| `.nosta/standards/evidence.md`           | `slot: "ship"`, `ProofBundle` |

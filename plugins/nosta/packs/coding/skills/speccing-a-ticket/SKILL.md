@@ -1,67 +1,45 @@
 ---
 
 name: speccing-a-ticket
-description: Design before code: ground in the codebase, draft the Spec in slot "spec" with end-state invariants and a nested File Tree, run objective Spec Review on medium/critical or cross-boundary specs (P1/P2 = 0), and confirm human approval before building.
+description: Codebase-grounded Spec (slot "spec"), invariants & File Tree, Spec Review (P1/P2 = 0), human approval.
 ---
-
-# Speccing a ticket
 
 ## Covers
 
-- Designing a feature, architecture change, or multi-part bug fix inside the single **Spec** tab (`slot: "spec"`) — skip full spec ceremony for small, single-surface `leaf` fixes where requirements and blast radius are already obvious.
-- Grounding every design claim in actual repository code, callers, and measurements.
-- Running a fresh, read-only, objective **Spec Review** (`review_spec`, `P1: 0 / P2: 0`) on `medium`/`critical` or cross-boundary specs before asking the human owner to approve (`approve_spec`).
+- Grounded `spec` tab, independent `review_spec`, owner `approve_spec`.
 
 ## Actions
 
-### 1. Ground in code and bind the Flow
-
-0. Read the repo's `AGENTS.md` and any project-specific extension (`.nosta/skill-steps/speccing-a-ticket.md`) first.
-1. Start or bind a Nosta Flow on turn 1 (`nosta flow start --json '<json>'` with flat tabs `overview`, `spec`, `diff`, `ship`, or bind on first `nosta artifact publish --json '<json>'` with `slot: "spec"`).
-2. Read the ticket and inspect actual code paths, call sites, entry points, and existing utilities on `origin/staging`. Treat ticket file/symbol hints as leads to verify against current code.
-3. For bug fixes, confirm the root cause with a reproduction before designing the fix (see `diagnosing-bugs` and `.nosta/standards/diagnosis.md`).
-4. Search the repository and installed dependencies for existing mechanisms (`difit`, `ProofBundle` components, shared helpers) that already solve part of the problem.
-5. Check every affected entry point (UI, API, CLI, workers, hooks) and any relevant telemetry or usage data when available.
-
-### 2. Draft the Spec (`slot: "spec"`) and spike UI if frontend
-
-6. Resolve open product, UX, or architectural trade-offs with balanced options and clear trade-offs. Prove technical unknowns with quick throwaway spikes rather than guessing.
-7. For user-facing UI changes, build an interactive UI sandbox spike first and embed screenshots directly in the Spec before locking design or writing production code.
-8. Write a concise, self-contained Spec using **specific nouns everywhere** (explicitly naming whether each identifier is a flow, state, slot, table, route, or command — never unexplained shorthand):
-   - **Problem & Context** (observed behaviour and why it matters)
-   - **End-State Invariants** (concrete, testable invariants — not vague "decisions")
-   - **Design & Diagrams** (architecture, sequence, state machine, or data/API contracts)
-   - **UI Spike** (embedded sandbox screenshots when frontend changes)
-   - **File Tree & Migrations** (nested **File Tree** with `├──`/`└──`, `+`/`~`/`-`, plain `#` comments, `Data migrations:` — **never a File Plan table**)
-   - **Callers & Reuse** (every affected caller and existing repo/library code reused)
-   - **Proof Plan** (behaviour tests plus existing `ProofBundle` components: `command-trace`, `visual-diff`, `schema-diff`, `latency-benchmark`)
-   - **Subflows (optional, if complex)** (internal subflow breakdown within the single Flow — still landing as 1 issue = 1 spec = 1 flow = 1 PR)
-9. Eliminate unresolved TBDs affecting contracts, schema, or UX before requesting approval.
-10. Whenever an agreed decision changes, update the Spec source and re-publish `slot: "spec"` immediately.
-
-### 3. Run objective Spec Review (`review_spec`) when warranted and request approval (`approve_spec`)
-
-11. For `medium`/`critical` or cross-boundary specs (schema, auth, API contracts, multi-file refactors, or UI architecture), run a **fresh, read-only, objective Spec Review** (`nosta run spec`'s `review_spec` step or an independent read-only reviewer session with zero author-chat bias). For small, single-surface `leaf` changes, skip the separate reviewer pass and rely on the final unified Ship Review. When `review_spec` runs, it grades the Spec directly against `origin/staging` (`P1: 0 / P2: 0`) — verifying real file paths, callers, specific nouns, end-state invariants, nested File Tree, UI spike screenshots, and Proof Plan reuse.
-12. Fix every valid `P1` and in-scope `P2` finding (re-running Spec Review if blocking findings were fixed) until `P1: 0 / P2: 0`.
-13. Publish the reviewed Spec to the Flow (`nosta artifact guide` → `nosta artifact publish --json '<json>'` with `slot: "spec"`, `style: "nosta-editorial"`, `guideRead: true`, plus `nosta flow sync --json '<json>'`).
-14. Share the Flow link, a concise summary of the design and Spec Review outcome (when run), and ask for explicit approval (`Go`) before starting implementation.
+0. Read `AGENTS.md`, `.nosta/skill-steps/speccing-a-ticket.md`.
+1. Turn 1: bind Flow via `nosta flow start` (flat tabs `overview`, `spec`, `diff`, `ship`) or first `nosta artifact publish` (`slot: "spec"`).
+2. Ground: verify ticket hints vs real paths, callers, entry points (UI/API/CLI/workers/hooks), utilities on `origin/staging`, telemetry/usage. Bug fixes: repro root cause first (`diagnosing-bugs`, `diagnosis.md`). Search repo+deps for reuse (`difit`, `ProofBundle`, helpers).
+3. Trade-offs & spike: resolve product/UX/arch trade-offs w/ balanced options; prove unknowns via throwaway spikes (no guesses). Frontend UI: interactive sandbox spike first + embed screenshots pre-lock/pre-code.
+   - For Nosta product UI, run `bun run dev:sandbox` and open `http://127.0.0.1:5179/sandbox.html?catalog=1`. Capture the untouched production route first. Record the revision, fixture, viewport, browser and theme. Only claim a deployed match after `bun run dev:sandbox --verify-deployed` reports matching bytes.
+   - Add missing scenarios as typed data for the actual route. Keep the production entry, router, shell, rail, views, controls, styles and fonts. Never rebuild them from a reference or pass an isolated component example off as the app. If a route lacks a fixture, report that gap.
+   - Show the candidate on the same route under the same conditions. Exercise keyboard, focus, open menus and sheets at desktop and mobile widths in both themes. Record fixture and capture limits. A closed control or computed styles cannot establish native popup appearance. Mark it pending until visible in a same-host capture.
+4. Draft Spec: read `build-artifact` (layout+visual review). Use **specific nouns** (flow/state/slot/table/route/command — no unexplained shorthand):
+   - **Problem & Context** (observed behaviour/impact); **End-State Invariants** (testable, not vague "decisions"); **Design & Diagrams** (arch/sequence/state/data/API); **UI Spike** (sandbox screenshots).
+   - **File Tree & Migrations**: nested **File Tree** (`├──`/`└──`, `+`/`~`/`-`, `#` comments, `Data migrations:` — **never File Plan table**).
+   - **Callers & Reuse** (callers + reused repo/lib code); **Proof Plan** (behaviour tests + `ProofBundle`: `command-trace`, `visual-diff`, `schema-diff`, `latency-benchmark`); **Subflows (optional)** (phases in 1 Flow — 1 issue = 1 spec = 1 flow = 1 PR).
+5. Clear contract/schema/UX TBDs pre-approval; republish `spec` immediately on decision changes.
+6. Review & approve: fresh read-only `review_spec` vs `origin/staging` (paths, callers, nouns, invariants, File Tree, UI spike, Proof Plan reuse); iterate to `P1: 0 / P2: 0`. Publish via `nosta artifact guide` → publish (`style: "nosta-editorial"`, `guideRead: true`) + `nosta flow sync`. Share Flow link + summary; ask owner for `Go` on reviewed revision in local author chat; record consent via `approve_flow`/`flow approve` in `nextAction` pre-build (only cloud workflows use Inbox).
 
 ## Tools
 
-| Tool                                                                   | Responsible for                                                                      |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `nosta flow start --json '<json>'` / `nosta flow sync --json '<json>'` | Binding and syncing the 4-tab ticket Flow (`overview`, `spec`, `diff`, `ship`)       |
-| `nosta artifact guide` / `nosta artifact publish --json '<json>'`      | Publishing the Nosta-styled `spec` artifact (`slot: "spec"`) with Mermaid validation |
-| `nosta run spec`                                                       | Executing `write_spec` → objective `review_spec` → human `approve_spec`              |
+| Tool                                                                   | For                                       |
+| ---------------------------------------------------------------------- | ----------------------------------------- |
+| `nosta flow start --json '<json>'` / `nosta flow sync --json '<json>'` | Bind/sync Flow                            |
+| `nosta artifact guide` / `nosta artifact publish --json '<json>'`      | `spec` + Mermaid                          |
+| `nosta run spec`                                                       | `write_spec`→`review_spec`→`approve_spec` |
 
 ## References
 
-Project installs place standards under `.nosta/standards/<name>.md`; global installs place them under `~/.nosta/standards/<name>.md`.
+Proj `.nosta/standards/<name>.md`; global `~/.nosta/standards/<name>.md`.
 
-| Document                                   | Holds                                                                         |
-| ------------------------------------------ | ----------------------------------------------------------------------------- |
-| `.nosta/standards/spec-and-design.md`      | Grounding, Spec structure, File Tree rule, risk-scoped objective Spec Review  |
-| `.nosta/standards/writing-and-diagrams.md` | Specific nouns, File Tree convention, Mermaid diagrams, and artifact delivery |
-| `.nosta/standards/testing.md`              | Behaviour-first test planning                                                 |
-| `.nosta/standards/diagnosis.md`            | Root-cause reproduction before designing bug fixes                            |
-| `.nosta/standards/e2e-architecture.md`     | Optional monorepo E2E architecture pattern                                    |
+| Doc                                        | Holds                              |
+| ------------------------------------------ | ---------------------------------- |
+| `.nosta/standards/spec-and-design.md`      | Grounding, Spec, File Tree, Review |
+| `.nosta/standards/writing-and-diagrams.md` | Nouns, File Tree, Mermaid          |
+| `.nosta/standards/testing.md`              | Test planning                      |
+| `.nosta/standards/diagnosis.md`            | Bug-fix repro                      |
+| `.nosta/standards/e2e-architecture.md`     | Monorepo E2E                       |

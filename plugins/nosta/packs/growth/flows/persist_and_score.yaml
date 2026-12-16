@@ -1,0 +1,1728 @@
+name: persist_and_score
+version: 1
+workspace: growth
+description: Serialized D1 daily pulse persistence, deterministic Collection Confidence C (0-100) scoring, and operational Inbox alert when C < 85 ($0 VM starts).
+defaults:
+  where: cloud
+values:
+  growth_db_id: ""
+  growth_db_name: "growth"
+  growth_artifact_id: "art_growth_os"
+  pulse_run_id: ""
+  pulse_date: ""
+  gh_ok: "0"
+  gh_status: "unavailable"
+  gh_summary: ""
+  gh_ref: ""
+  gh_source_kind: ""
+  gh_npm_package: ""
+  gh_npm_start: ""
+  gh_npm_end: ""
+  hn_ok: "0"
+  hn_status: "unavailable"
+  hn_summary: ""
+  hn_ref: ""
+  hn_item_0_id: ""
+  hn_item_0_title: ""
+  hn_item_0_points: ""
+  hn_item_0_comments: ""
+  hn_item_0_created: ""
+  hn_item_0_url: ""
+  hn_item_1_id: ""
+  hn_item_1_title: ""
+  hn_item_1_points: ""
+  hn_item_1_comments: ""
+  hn_item_1_created: ""
+  hn_item_1_url: ""
+  hn_item_2_id: ""
+  hn_item_2_title: ""
+  hn_item_2_points: ""
+  hn_item_2_comments: ""
+  hn_item_2_created: ""
+  hn_item_2_url: ""
+  gsc_ok: "0"
+  gsc_status: "unavailable"
+  gsc_summary: ""
+  gsc_ref: ""
+  gsc_top_page: ""
+  gsc_top_page_position: ""
+  gsc_top_page_impressions: ""
+  x_ok: "0"
+  x_status: "unavailable"
+  x_summary: ""
+  x_ref: ""
+  plg_ok: "0"
+  plg_status: "unavailable"
+  plg_mode: "org"
+  plg_summary: ""
+  plg_ref: ""
+  plg_total_orgs: ""
+  plg_new_orgs_7d: ""
+  plg_total_users: ""
+  plg_new_users_7d: ""
+  plg_paid_orgs: ""
+  plg_events_7d: ""
+  plg_top_channel: ""
+steps:
+  - id: resolve_pulse_run_id
+    kind: choose
+    value: pulse_run_id
+    cases:
+      "":
+        - id: default_pulse_run_id
+          kind: call
+          call: values.set
+          args:
+            values:
+              pulse_run_id: "{run}"
+    default:
+      - id: keep_pulse_run_id
+        kind: call
+        call: values.set
+        args:
+          values:
+            pulse_run_id: "{pulse_run_id}"
+  - id: resolve_persist_pulse_date
+    kind: choose
+    value: pulse_date
+    cases:
+      "":
+        - id: default_persist_pulse_date
+          kind: call
+          call: values.set
+          args:
+            values:
+              pulse_date: "{today_utc}"
+    default:
+      - id: keep_persist_pulse_date
+        kind: call
+        call: values.set
+        args:
+          values:
+            pulse_date: "{pulse_date}"
+  - id: build_source_mask
+    kind: call
+    call: values.set
+    args:
+      values:
+        source_mask: "{gh_ok}{hn_ok}{gsc_ok}{x_ok}{plg_ok}"
+        source_mask_4: "{gh_ok}{hn_ok}{gsc_ok}{plg_ok}"
+        c_sources_total: "5"
+        pulse_existing: ""
+        alert_created: "false"
+  - id: score_collection_confidence
+    kind: choose
+    value: source_mask
+    cases:
+      "11111":
+        - id: score_11111
+          kind: call
+          call: values.set
+          args:
+            values:
+              {
+                c_score: "100",
+                c_ok_count: "5",
+                c_degraded: "false",
+                c_failed_sources: "",
+              }
+      "01111":
+        - id: score_01111
+          kind: call
+          call: values.set
+          args:
+            values:
+              {
+                c_score: "80",
+                c_ok_count: "4",
+                c_degraded: "true",
+                c_failed_sources: "github",
+              }
+      "10111":
+        - id: score_10111
+          kind: call
+          call: values.set
+          args:
+            values:
+              {
+                c_score: "80",
+                c_ok_count: "4",
+                c_degraded: "true",
+                c_failed_sources: "hn",
+              }
+      "11011":
+        - id: score_11011
+          kind: call
+          call: values.set
+          args:
+            values:
+              {
+                c_score: "80",
+                c_ok_count: "4",
+                c_degraded: "true",
+                c_failed_sources: "search_console",
+              }
+      "11101":
+        - id: score_11101
+          kind: call
+          call: values.set
+          args:
+            values:
+              {
+                c_score: "80",
+                c_ok_count: "4",
+                c_degraded: "true",
+                c_failed_sources: "x_owned",
+              }
+      "11110":
+        - id: score_11110
+          kind: call
+          call: values.set
+          args:
+            values:
+              {
+                c_score: "80",
+                c_ok_count: "4",
+                c_degraded: "true",
+                c_failed_sources: "plg_signals",
+              }
+      "00111":
+        - id: score_00111
+          kind: call
+          call: values.set
+          args:
+            values:
+              {
+                c_score: "60",
+                c_ok_count: "3",
+                c_degraded: "true",
+                c_failed_sources: "github,hn",
+              }
+      "01011":
+        - id: score_01011
+          kind: call
+          call: values.set
+          args:
+            values:
+              {
+                c_score: "60",
+                c_ok_count: "3",
+                c_degraded: "true",
+                c_failed_sources: "github,search_console",
+              }
+      "01101":
+        - id: score_01101
+          kind: call
+          call: values.set
+          args:
+            values:
+              {
+                c_score: "60",
+                c_ok_count: "3",
+                c_degraded: "true",
+                c_failed_sources: "github,x_owned",
+              }
+      "01110":
+        - id: score_01110
+          kind: call
+          call: values.set
+          args:
+            values:
+              {
+                c_score: "60",
+                c_ok_count: "3",
+                c_degraded: "true",
+                c_failed_sources: "github,plg_signals",
+              }
+      "10011":
+        - id: score_10011
+          kind: call
+          call: values.set
+          args:
+            values:
+              {
+                c_score: "60",
+                c_ok_count: "3",
+                c_degraded: "true",
+                c_failed_sources: "hn,search_console",
+              }
+      "10101":
+        - id: score_10101
+          kind: call
+          call: values.set
+          args:
+            values:
+              {
+                c_score: "60",
+                c_ok_count: "3",
+                c_degraded: "true",
+                c_failed_sources: "hn,x_owned",
+              }
+      "10110":
+        - id: score_10110
+          kind: call
+          call: values.set
+          args:
+            values:
+              {
+                c_score: "60",
+                c_ok_count: "3",
+                c_degraded: "true",
+                c_failed_sources: "hn,plg_signals",
+              }
+      "11001":
+        - id: score_11001
+          kind: call
+          call: values.set
+          args:
+            values:
+              {
+                c_score: "60",
+                c_ok_count: "3",
+                c_degraded: "true",
+                c_failed_sources: "search_console,x_owned",
+              }
+      "11010":
+        - id: score_11010
+          kind: call
+          call: values.set
+          args:
+            values:
+              {
+                c_score: "60",
+                c_ok_count: "3",
+                c_degraded: "true",
+                c_failed_sources: "search_console,plg_signals",
+              }
+      "11100":
+        - id: score_11100
+          kind: call
+          call: values.set
+          args:
+            values:
+              {
+                c_score: "60",
+                c_ok_count: "3",
+                c_degraded: "true",
+                c_failed_sources: "x_owned,plg_signals",
+              }
+      "00011":
+        - id: score_00011
+          kind: call
+          call: values.set
+          args:
+            values:
+              {
+                c_score: "40",
+                c_ok_count: "2",
+                c_degraded: "true",
+                c_failed_sources: "github,hn,search_console",
+              }
+      "00101":
+        - id: score_00101
+          kind: call
+          call: values.set
+          args:
+            values:
+              {
+                c_score: "40",
+                c_ok_count: "2",
+                c_degraded: "true",
+                c_failed_sources: "github,hn,x_owned",
+              }
+      "00110":
+        - id: score_00110
+          kind: call
+          call: values.set
+          args:
+            values:
+              {
+                c_score: "40",
+                c_ok_count: "2",
+                c_degraded: "true",
+                c_failed_sources: "github,hn,plg_signals",
+              }
+      "01001":
+        - id: score_01001
+          kind: call
+          call: values.set
+          args:
+            values:
+              {
+                c_score: "40",
+                c_ok_count: "2",
+                c_degraded: "true",
+                c_failed_sources: "github,search_console,x_owned",
+              }
+      "01010":
+        - id: score_01010
+          kind: call
+          call: values.set
+          args:
+            values:
+              {
+                c_score: "40",
+                c_ok_count: "2",
+                c_degraded: "true",
+                c_failed_sources: "github,search_console,plg_signals",
+              }
+      "01100":
+        - id: score_01100
+          kind: call
+          call: values.set
+          args:
+            values:
+              {
+                c_score: "40",
+                c_ok_count: "2",
+                c_degraded: "true",
+                c_failed_sources: "github,x_owned,plg_signals",
+              }
+      "10001":
+        - id: score_10001
+          kind: call
+          call: values.set
+          args:
+            values:
+              {
+                c_score: "40",
+                c_ok_count: "2",
+                c_degraded: "true",
+                c_failed_sources: "hn,search_console,x_owned",
+              }
+      "10010":
+        - id: score_10010
+          kind: call
+          call: values.set
+          args:
+            values:
+              {
+                c_score: "40",
+                c_ok_count: "2",
+                c_degraded: "true",
+                c_failed_sources: "hn,search_console,plg_signals",
+              }
+      "10100":
+        - id: score_10100
+          kind: call
+          call: values.set
+          args:
+            values:
+              {
+                c_score: "40",
+                c_ok_count: "2",
+                c_degraded: "true",
+                c_failed_sources: "hn,x_owned,plg_signals",
+              }
+      "11000":
+        - id: score_11000
+          kind: call
+          call: values.set
+          args:
+            values:
+              {
+                c_score: "40",
+                c_ok_count: "2",
+                c_degraded: "true",
+                c_failed_sources: "search_console,x_owned,plg_signals",
+              }
+      "10000":
+        - id: score_10000
+          kind: call
+          call: values.set
+          args:
+            values:
+              {
+                c_score: "20",
+                c_ok_count: "1",
+                c_degraded: "true",
+                c_failed_sources: "hn,search_console,x_owned,plg_signals",
+              }
+      "01000":
+        - id: score_01000
+          kind: call
+          call: values.set
+          args:
+            values:
+              {
+                c_score: "20",
+                c_ok_count: "1",
+                c_degraded: "true",
+                c_failed_sources: "github,search_console,x_owned,plg_signals",
+              }
+      "00100":
+        - id: score_00100
+          kind: call
+          call: values.set
+          args:
+            values:
+              {
+                c_score: "20",
+                c_ok_count: "1",
+                c_degraded: "true",
+                c_failed_sources: "github,hn,x_owned,plg_signals",
+              }
+      "00010":
+        - id: score_00010
+          kind: call
+          call: values.set
+          args:
+            values:
+              {
+                c_score: "20",
+                c_ok_count: "1",
+                c_degraded: "true",
+                c_failed_sources: "github,hn,search_console,plg_signals",
+              }
+      "00001":
+        - id: score_00001
+          kind: call
+          call: values.set
+          args:
+            values:
+              {
+                c_score: "20",
+                c_ok_count: "1",
+                c_degraded: "true",
+                c_failed_sources: "github,hn,search_console,x_owned",
+              }
+    default:
+      - id: score_00000
+        kind: call
+        call: values.set
+        args:
+          values:
+            {
+              c_score: "0",
+              c_ok_count: "0",
+              c_degraded: "true",
+              c_failed_sources: "github,hn,search_console,x_owned,plg_signals",
+            }
+  - id: score_optional_x_unconfigured
+    kind: choose
+    value: x_status
+    cases:
+      unconfigured:
+        - id: score_collection_confidence_4
+          kind: choose
+          value: source_mask_4
+          cases:
+            "1111":
+              - id: score4_1111
+                kind: call
+                call: values.set
+                args:
+                  values:
+                    {
+                      c_score: "100",
+                      c_ok_count: "4",
+                      c_sources_total: "4",
+                      c_degraded: "false",
+                      c_failed_sources: "",
+                    }
+            "0111":
+              - id: score4_0111
+                kind: call
+                call: values.set
+                args:
+                  values:
+                    {
+                      c_score: "75",
+                      c_ok_count: "3",
+                      c_sources_total: "4",
+                      c_degraded: "true",
+                      c_failed_sources: "github",
+                    }
+            "1011":
+              - id: score4_1011
+                kind: call
+                call: values.set
+                args:
+                  values:
+                    {
+                      c_score: "75",
+                      c_ok_count: "3",
+                      c_sources_total: "4",
+                      c_degraded: "true",
+                      c_failed_sources: "hn",
+                    }
+            "1101":
+              - id: score4_1101
+                kind: call
+                call: values.set
+                args:
+                  values:
+                    {
+                      c_score: "75",
+                      c_ok_count: "3",
+                      c_sources_total: "4",
+                      c_degraded: "true",
+                      c_failed_sources: "search_console",
+                    }
+            "1110":
+              - id: score4_1110
+                kind: call
+                call: values.set
+                args:
+                  values:
+                    {
+                      c_score: "75",
+                      c_ok_count: "3",
+                      c_sources_total: "4",
+                      c_degraded: "true",
+                      c_failed_sources: "plg_signals",
+                    }
+            "0011":
+              - id: score4_0011
+                kind: call
+                call: values.set
+                args:
+                  values:
+                    {
+                      c_score: "50",
+                      c_ok_count: "2",
+                      c_sources_total: "4",
+                      c_degraded: "true",
+                      c_failed_sources: "github,hn",
+                    }
+            "0101":
+              - id: score4_0101
+                kind: call
+                call: values.set
+                args:
+                  values:
+                    {
+                      c_score: "50",
+                      c_ok_count: "2",
+                      c_sources_total: "4",
+                      c_degraded: "true",
+                      c_failed_sources: "github,search_console",
+                    }
+            "0110":
+              - id: score4_0110
+                kind: call
+                call: values.set
+                args:
+                  values:
+                    {
+                      c_score: "50",
+                      c_ok_count: "2",
+                      c_sources_total: "4",
+                      c_degraded: "true",
+                      c_failed_sources: "github,plg_signals",
+                    }
+            "1001":
+              - id: score4_1001
+                kind: call
+                call: values.set
+                args:
+                  values:
+                    {
+                      c_score: "50",
+                      c_ok_count: "2",
+                      c_sources_total: "4",
+                      c_degraded: "true",
+                      c_failed_sources: "hn,search_console",
+                    }
+            "1010":
+              - id: score4_1010
+                kind: call
+                call: values.set
+                args:
+                  values:
+                    {
+                      c_score: "50",
+                      c_ok_count: "2",
+                      c_sources_total: "4",
+                      c_degraded: "true",
+                      c_failed_sources: "hn,plg_signals",
+                    }
+            "1100":
+              - id: score4_1100
+                kind: call
+                call: values.set
+                args:
+                  values:
+                    {
+                      c_score: "50",
+                      c_ok_count: "2",
+                      c_sources_total: "4",
+                      c_degraded: "true",
+                      c_failed_sources: "search_console,plg_signals",
+                    }
+            "0001":
+              - id: score4_0001
+                kind: call
+                call: values.set
+                args:
+                  values:
+                    {
+                      c_score: "25",
+                      c_ok_count: "1",
+                      c_sources_total: "4",
+                      c_degraded: "true",
+                      c_failed_sources: "github,hn,search_console",
+                    }
+            "0010":
+              - id: score4_0010
+                kind: call
+                call: values.set
+                args:
+                  values:
+                    {
+                      c_score: "25",
+                      c_ok_count: "1",
+                      c_sources_total: "4",
+                      c_degraded: "true",
+                      c_failed_sources: "github,hn,plg_signals",
+                    }
+            "0100":
+              - id: score4_0100
+                kind: call
+                call: values.set
+                args:
+                  values:
+                    {
+                      c_score: "25",
+                      c_ok_count: "1",
+                      c_sources_total: "4",
+                      c_degraded: "true",
+                      c_failed_sources: "github,search_console,plg_signals",
+                    }
+            "1000":
+              - id: score4_1000
+                kind: call
+                call: values.set
+                args:
+                  values:
+                    {
+                      c_score: "25",
+                      c_ok_count: "1",
+                      c_sources_total: "4",
+                      c_degraded: "true",
+                      c_failed_sources: "hn,search_console,plg_signals",
+                    }
+          default:
+            - id: score4_0000
+              kind: call
+              call: values.set
+              args:
+                values:
+                  {
+                    c_score: "0",
+                    c_ok_count: "0",
+                    c_sources_total: "4",
+                    c_degraded: "true",
+                    c_failed_sources: "github,hn,search_console,plg_signals",
+                  }
+    default:
+      - id: keep_5_source_total
+        kind: call
+        call: values.set
+        args:
+          values:
+            c_sources_total: "5"
+  - id: build_score_key
+    kind: call
+    call: values.set
+    args:
+      values:
+        c_score_key: "{c_ok_count}/{c_sources_total}"
+  - id: build_pulse_payload
+    kind: choose
+    value: c_score_key
+    cases:
+      "5/5":
+        - id: build_pulse_payload_100
+          kind: call
+          call: values.set
+          args:
+            values:
+              pulse_payload_json:
+                schema: growth.pulse/v1
+                runId: "{pulse_run_id}"
+                date: "{pulse_date}"
+                collectionConfidence: 100
+                sourcesOk: 5
+                sourcesTotal: 5
+                degraded: false
+                failedSources: "{c_failed_sources}"
+                sources:
+                  github:
+                    ok: "{gh_ok}"
+                    status: "{gh_status}"
+                    metric: "{gh_summary}"
+                    ref: "{gh_ref}"
+                    sourceKind: "{gh_source_kind}"
+                    package: "{gh_npm_package}"
+                    downloads: "{gh_summary}"
+                    start: "{gh_npm_start}"
+                    end: "{gh_npm_end}"
+                  hn:
+                    ok: "{hn_ok}"
+                    status: "{hn_status}"
+                    metric: "{hn_summary}"
+                    ref: "{hn_ref}"
+                    threads:
+                      - id: "{hn_item_0_id}"
+                        title: "{hn_item_0_title}"
+                        points: "{hn_item_0_points}"
+                        comments: "{hn_item_0_comments}"
+                        createdAt: "{hn_item_0_created}"
+                        url: "{hn_item_0_url}"
+                      - id: "{hn_item_1_id}"
+                        title: "{hn_item_1_title}"
+                        points: "{hn_item_1_points}"
+                        comments: "{hn_item_1_comments}"
+                        createdAt: "{hn_item_1_created}"
+                        url: "{hn_item_1_url}"
+                      - id: "{hn_item_2_id}"
+                        title: "{hn_item_2_title}"
+                        points: "{hn_item_2_points}"
+                        comments: "{hn_item_2_comments}"
+                        createdAt: "{hn_item_2_created}"
+                        url: "{hn_item_2_url}"
+                  search_console:
+                    ok: "{gsc_ok}"
+                    status: "{gsc_status}"
+                    metric: "{gsc_summary}"
+                    ref: "{gsc_ref}"
+                    topPage:
+                      page: "{gsc_top_page}"
+                      position: "{gsc_top_page_position}"
+                      impressions: "{gsc_top_page_impressions}"
+                  x_owned:
+                    ok: "{x_ok}"
+                    status: "{x_status}"
+                    metric: "{x_summary}"
+                    ref: "{x_ref}"
+                  plg_signals:
+                    ok: "{plg_ok}"
+                    status: "{plg_status}"
+                    mode: "{plg_mode}"
+                    metric: "{plg_summary}"
+                    ref: "{plg_ref}"
+                    totalOrgs: "{plg_total_orgs}"
+                    newOrgs7d: "{plg_new_orgs_7d}"
+                    totalUsers: "{plg_total_users}"
+                    newUsers7d: "{plg_new_users_7d}"
+                    paidOrgs: "{plg_paid_orgs}"
+                    events7d: "{plg_events_7d}"
+                    topChannel: "{plg_top_channel}"
+      "4/5":
+        - id: build_pulse_payload_80
+          kind: call
+          call: values.set
+          args:
+            values:
+              pulse_payload_json:
+                schema: growth.pulse/v1
+                runId: "{pulse_run_id}"
+                date: "{pulse_date}"
+                collectionConfidence: 80
+                sourcesOk: 4
+                sourcesTotal: 5
+                degraded: true
+                failedSources: "{c_failed_sources}"
+                sources:
+                  github:
+                    ok: "{gh_ok}"
+                    status: "{gh_status}"
+                    metric: "{gh_summary}"
+                    ref: "{gh_ref}"
+                    sourceKind: "{gh_source_kind}"
+                    package: "{gh_npm_package}"
+                    downloads: "{gh_summary}"
+                    start: "{gh_npm_start}"
+                    end: "{gh_npm_end}"
+                  hn:
+                    ok: "{hn_ok}"
+                    status: "{hn_status}"
+                    metric: "{hn_summary}"
+                    ref: "{hn_ref}"
+                    threads:
+                      - id: "{hn_item_0_id}"
+                        title: "{hn_item_0_title}"
+                        points: "{hn_item_0_points}"
+                        comments: "{hn_item_0_comments}"
+                        createdAt: "{hn_item_0_created}"
+                        url: "{hn_item_0_url}"
+                      - id: "{hn_item_1_id}"
+                        title: "{hn_item_1_title}"
+                        points: "{hn_item_1_points}"
+                        comments: "{hn_item_1_comments}"
+                        createdAt: "{hn_item_1_created}"
+                        url: "{hn_item_1_url}"
+                      - id: "{hn_item_2_id}"
+                        title: "{hn_item_2_title}"
+                        points: "{hn_item_2_points}"
+                        comments: "{hn_item_2_comments}"
+                        createdAt: "{hn_item_2_created}"
+                        url: "{hn_item_2_url}"
+                  search_console:
+                    ok: "{gsc_ok}"
+                    status: "{gsc_status}"
+                    metric: "{gsc_summary}"
+                    ref: "{gsc_ref}"
+                    topPage:
+                      page: "{gsc_top_page}"
+                      position: "{gsc_top_page_position}"
+                      impressions: "{gsc_top_page_impressions}"
+                  x_owned:
+                    ok: "{x_ok}"
+                    status: "{x_status}"
+                    metric: "{x_summary}"
+                    ref: "{x_ref}"
+                  plg_signals:
+                    ok: "{plg_ok}"
+                    status: "{plg_status}"
+                    mode: "{plg_mode}"
+                    metric: "{plg_summary}"
+                    ref: "{plg_ref}"
+                    totalOrgs: "{plg_total_orgs}"
+                    newOrgs7d: "{plg_new_orgs_7d}"
+                    totalUsers: "{plg_total_users}"
+                    newUsers7d: "{plg_new_users_7d}"
+                    paidOrgs: "{plg_paid_orgs}"
+                    events7d: "{plg_events_7d}"
+                    topChannel: "{plg_top_channel}"
+      "3/5":
+        - id: build_pulse_payload_60
+          kind: call
+          call: values.set
+          args:
+            values:
+              pulse_payload_json:
+                schema: growth.pulse/v1
+                runId: "{pulse_run_id}"
+                date: "{pulse_date}"
+                collectionConfidence: 60
+                sourcesOk: 3
+                sourcesTotal: 5
+                degraded: true
+                failedSources: "{c_failed_sources}"
+                sources:
+                  github:
+                    ok: "{gh_ok}"
+                    status: "{gh_status}"
+                    metric: "{gh_summary}"
+                    ref: "{gh_ref}"
+                    sourceKind: "{gh_source_kind}"
+                    package: "{gh_npm_package}"
+                    downloads: "{gh_summary}"
+                    start: "{gh_npm_start}"
+                    end: "{gh_npm_end}"
+                  hn:
+                    ok: "{hn_ok}"
+                    status: "{hn_status}"
+                    metric: "{hn_summary}"
+                    ref: "{hn_ref}"
+                    threads:
+                      - id: "{hn_item_0_id}"
+                        title: "{hn_item_0_title}"
+                        points: "{hn_item_0_points}"
+                        comments: "{hn_item_0_comments}"
+                        createdAt: "{hn_item_0_created}"
+                        url: "{hn_item_0_url}"
+                      - id: "{hn_item_1_id}"
+                        title: "{hn_item_1_title}"
+                        points: "{hn_item_1_points}"
+                        comments: "{hn_item_1_comments}"
+                        createdAt: "{hn_item_1_created}"
+                        url: "{hn_item_1_url}"
+                      - id: "{hn_item_2_id}"
+                        title: "{hn_item_2_title}"
+                        points: "{hn_item_2_points}"
+                        comments: "{hn_item_2_comments}"
+                        createdAt: "{hn_item_2_created}"
+                        url: "{hn_item_2_url}"
+                  search_console:
+                    ok: "{gsc_ok}"
+                    status: "{gsc_status}"
+                    metric: "{gsc_summary}"
+                    ref: "{gsc_ref}"
+                    topPage:
+                      page: "{gsc_top_page}"
+                      position: "{gsc_top_page_position}"
+                      impressions: "{gsc_top_page_impressions}"
+                  x_owned:
+                    ok: "{x_ok}"
+                    status: "{x_status}"
+                    metric: "{x_summary}"
+                    ref: "{x_ref}"
+                  plg_signals:
+                    ok: "{plg_ok}"
+                    status: "{plg_status}"
+                    mode: "{plg_mode}"
+                    metric: "{plg_summary}"
+                    ref: "{plg_ref}"
+                    totalOrgs: "{plg_total_orgs}"
+                    newOrgs7d: "{plg_new_orgs_7d}"
+                    totalUsers: "{plg_total_users}"
+                    newUsers7d: "{plg_new_users_7d}"
+                    paidOrgs: "{plg_paid_orgs}"
+                    events7d: "{plg_events_7d}"
+                    topChannel: "{plg_top_channel}"
+      "2/5":
+        - id: build_pulse_payload_40
+          kind: call
+          call: values.set
+          args:
+            values:
+              pulse_payload_json:
+                schema: growth.pulse/v1
+                runId: "{pulse_run_id}"
+                date: "{pulse_date}"
+                collectionConfidence: 40
+                sourcesOk: 2
+                sourcesTotal: 5
+                degraded: true
+                failedSources: "{c_failed_sources}"
+                sources:
+                  github:
+                    ok: "{gh_ok}"
+                    status: "{gh_status}"
+                    metric: "{gh_summary}"
+                    ref: "{gh_ref}"
+                    sourceKind: "{gh_source_kind}"
+                    package: "{gh_npm_package}"
+                    downloads: "{gh_summary}"
+                    start: "{gh_npm_start}"
+                    end: "{gh_npm_end}"
+                  hn:
+                    ok: "{hn_ok}"
+                    status: "{hn_status}"
+                    metric: "{hn_summary}"
+                    ref: "{hn_ref}"
+                    threads:
+                      - id: "{hn_item_0_id}"
+                        title: "{hn_item_0_title}"
+                        points: "{hn_item_0_points}"
+                        comments: "{hn_item_0_comments}"
+                        createdAt: "{hn_item_0_created}"
+                        url: "{hn_item_0_url}"
+                      - id: "{hn_item_1_id}"
+                        title: "{hn_item_1_title}"
+                        points: "{hn_item_1_points}"
+                        comments: "{hn_item_1_comments}"
+                        createdAt: "{hn_item_1_created}"
+                        url: "{hn_item_1_url}"
+                      - id: "{hn_item_2_id}"
+                        title: "{hn_item_2_title}"
+                        points: "{hn_item_2_points}"
+                        comments: "{hn_item_2_comments}"
+                        createdAt: "{hn_item_2_created}"
+                        url: "{hn_item_2_url}"
+                  search_console:
+                    ok: "{gsc_ok}"
+                    status: "{gsc_status}"
+                    metric: "{gsc_summary}"
+                    ref: "{gsc_ref}"
+                    topPage:
+                      page: "{gsc_top_page}"
+                      position: "{gsc_top_page_position}"
+                      impressions: "{gsc_top_page_impressions}"
+                  x_owned:
+                    ok: "{x_ok}"
+                    status: "{x_status}"
+                    metric: "{x_summary}"
+                    ref: "{x_ref}"
+                  plg_signals:
+                    ok: "{plg_ok}"
+                    status: "{plg_status}"
+                    mode: "{plg_mode}"
+                    metric: "{plg_summary}"
+                    ref: "{plg_ref}"
+                    totalOrgs: "{plg_total_orgs}"
+                    newOrgs7d: "{plg_new_orgs_7d}"
+                    totalUsers: "{plg_total_users}"
+                    newUsers7d: "{plg_new_users_7d}"
+                    paidOrgs: "{plg_paid_orgs}"
+                    events7d: "{plg_events_7d}"
+                    topChannel: "{plg_top_channel}"
+      "1/5":
+        - id: build_pulse_payload_20
+          kind: call
+          call: values.set
+          args:
+            values:
+              pulse_payload_json:
+                schema: growth.pulse/v1
+                runId: "{pulse_run_id}"
+                date: "{pulse_date}"
+                collectionConfidence: 20
+                sourcesOk: 1
+                sourcesTotal: 5
+                degraded: true
+                failedSources: "{c_failed_sources}"
+                sources:
+                  github:
+                    ok: "{gh_ok}"
+                    status: "{gh_status}"
+                    metric: "{gh_summary}"
+                    ref: "{gh_ref}"
+                    sourceKind: "{gh_source_kind}"
+                    package: "{gh_npm_package}"
+                    downloads: "{gh_summary}"
+                    start: "{gh_npm_start}"
+                    end: "{gh_npm_end}"
+                  hn:
+                    ok: "{hn_ok}"
+                    status: "{hn_status}"
+                    metric: "{hn_summary}"
+                    ref: "{hn_ref}"
+                    threads:
+                      - id: "{hn_item_0_id}"
+                        title: "{hn_item_0_title}"
+                        points: "{hn_item_0_points}"
+                        comments: "{hn_item_0_comments}"
+                        createdAt: "{hn_item_0_created}"
+                        url: "{hn_item_0_url}"
+                      - id: "{hn_item_1_id}"
+                        title: "{hn_item_1_title}"
+                        points: "{hn_item_1_points}"
+                        comments: "{hn_item_1_comments}"
+                        createdAt: "{hn_item_1_created}"
+                        url: "{hn_item_1_url}"
+                      - id: "{hn_item_2_id}"
+                        title: "{hn_item_2_title}"
+                        points: "{hn_item_2_points}"
+                        comments: "{hn_item_2_comments}"
+                        createdAt: "{hn_item_2_created}"
+                        url: "{hn_item_2_url}"
+                  search_console:
+                    ok: "{gsc_ok}"
+                    status: "{gsc_status}"
+                    metric: "{gsc_summary}"
+                    ref: "{gsc_ref}"
+                    topPage:
+                      page: "{gsc_top_page}"
+                      position: "{gsc_top_page_position}"
+                      impressions: "{gsc_top_page_impressions}"
+                  x_owned:
+                    ok: "{x_ok}"
+                    status: "{x_status}"
+                    metric: "{x_summary}"
+                    ref: "{x_ref}"
+                  plg_signals:
+                    ok: "{plg_ok}"
+                    status: "{plg_status}"
+                    mode: "{plg_mode}"
+                    metric: "{plg_summary}"
+                    ref: "{plg_ref}"
+                    totalOrgs: "{plg_total_orgs}"
+                    newOrgs7d: "{plg_new_orgs_7d}"
+                    totalUsers: "{plg_total_users}"
+                    newUsers7d: "{plg_new_users_7d}"
+                    paidOrgs: "{plg_paid_orgs}"
+                    events7d: "{plg_events_7d}"
+                    topChannel: "{plg_top_channel}"
+      "4/4":
+        - id: build_pulse_payload_4_of_4
+          kind: call
+          call: values.set
+          args:
+            values:
+              pulse_payload_json:
+                schema: growth.pulse/v1
+                runId: "{pulse_run_id}"
+                date: "{pulse_date}"
+                collectionConfidence: 100
+                sourcesOk: 4
+                sourcesTotal: 4
+                degraded: false
+                failedSources: "{c_failed_sources}"
+                sources:
+                  github:
+                    ok: "{gh_ok}"
+                    status: "{gh_status}"
+                    metric: "{gh_summary}"
+                    ref: "{gh_ref}"
+                    sourceKind: "{gh_source_kind}"
+                    package: "{gh_npm_package}"
+                    downloads: "{gh_summary}"
+                    start: "{gh_npm_start}"
+                    end: "{gh_npm_end}"
+                  hn:
+                    ok: "{hn_ok}"
+                    status: "{hn_status}"
+                    metric: "{hn_summary}"
+                    ref: "{hn_ref}"
+                    threads:
+                      - id: "{hn_item_0_id}"
+                        title: "{hn_item_0_title}"
+                        points: "{hn_item_0_points}"
+                        comments: "{hn_item_0_comments}"
+                        createdAt: "{hn_item_0_created}"
+                        url: "{hn_item_0_url}"
+                      - id: "{hn_item_1_id}"
+                        title: "{hn_item_1_title}"
+                        points: "{hn_item_1_points}"
+                        comments: "{hn_item_1_comments}"
+                        createdAt: "{hn_item_1_created}"
+                        url: "{hn_item_1_url}"
+                      - id: "{hn_item_2_id}"
+                        title: "{hn_item_2_title}"
+                        points: "{hn_item_2_points}"
+                        comments: "{hn_item_2_comments}"
+                        createdAt: "{hn_item_2_created}"
+                        url: "{hn_item_2_url}"
+                  search_console:
+                    ok: "{gsc_ok}"
+                    status: "{gsc_status}"
+                    metric: "{gsc_summary}"
+                    ref: "{gsc_ref}"
+                    topPage:
+                      page: "{gsc_top_page}"
+                      position: "{gsc_top_page_position}"
+                      impressions: "{gsc_top_page_impressions}"
+                  x_owned:
+                    ok: "{x_ok}"
+                    status: "{x_status}"
+                    metric: "{x_summary}"
+                    ref: "{x_ref}"
+                  plg_signals:
+                    ok: "{plg_ok}"
+                    status: "{plg_status}"
+                    mode: "{plg_mode}"
+                    metric: "{plg_summary}"
+                    ref: "{plg_ref}"
+                    totalOrgs: "{plg_total_orgs}"
+                    newOrgs7d: "{plg_new_orgs_7d}"
+                    totalUsers: "{plg_total_users}"
+                    newUsers7d: "{plg_new_users_7d}"
+                    paidOrgs: "{plg_paid_orgs}"
+                    events7d: "{plg_events_7d}"
+                    topChannel: "{plg_top_channel}"
+      "3/4":
+        - id: build_pulse_payload_3_of_4
+          kind: call
+          call: values.set
+          args:
+            values:
+              pulse_payload_json:
+                schema: growth.pulse/v1
+                runId: "{pulse_run_id}"
+                date: "{pulse_date}"
+                collectionConfidence: 75
+                sourcesOk: 3
+                sourcesTotal: 4
+                degraded: true
+                failedSources: "{c_failed_sources}"
+                sources:
+                  github:
+                    ok: "{gh_ok}"
+                    status: "{gh_status}"
+                    metric: "{gh_summary}"
+                    ref: "{gh_ref}"
+                    sourceKind: "{gh_source_kind}"
+                    package: "{gh_npm_package}"
+                    downloads: "{gh_summary}"
+                    start: "{gh_npm_start}"
+                    end: "{gh_npm_end}"
+                  hn:
+                    ok: "{hn_ok}"
+                    status: "{hn_status}"
+                    metric: "{hn_summary}"
+                    ref: "{hn_ref}"
+                    threads:
+                      - id: "{hn_item_0_id}"
+                        title: "{hn_item_0_title}"
+                        points: "{hn_item_0_points}"
+                        comments: "{hn_item_0_comments}"
+                        createdAt: "{hn_item_0_created}"
+                        url: "{hn_item_0_url}"
+                      - id: "{hn_item_1_id}"
+                        title: "{hn_item_1_title}"
+                        points: "{hn_item_1_points}"
+                        comments: "{hn_item_1_comments}"
+                        createdAt: "{hn_item_1_created}"
+                        url: "{hn_item_1_url}"
+                      - id: "{hn_item_2_id}"
+                        title: "{hn_item_2_title}"
+                        points: "{hn_item_2_points}"
+                        comments: "{hn_item_2_comments}"
+                        createdAt: "{hn_item_2_created}"
+                        url: "{hn_item_2_url}"
+                  search_console:
+                    ok: "{gsc_ok}"
+                    status: "{gsc_status}"
+                    metric: "{gsc_summary}"
+                    ref: "{gsc_ref}"
+                    topPage:
+                      page: "{gsc_top_page}"
+                      position: "{gsc_top_page_position}"
+                      impressions: "{gsc_top_page_impressions}"
+                  x_owned:
+                    ok: "{x_ok}"
+                    status: "{x_status}"
+                    metric: "{x_summary}"
+                    ref: "{x_ref}"
+                  plg_signals:
+                    ok: "{plg_ok}"
+                    status: "{plg_status}"
+                    mode: "{plg_mode}"
+                    metric: "{plg_summary}"
+                    ref: "{plg_ref}"
+                    totalOrgs: "{plg_total_orgs}"
+                    newOrgs7d: "{plg_new_orgs_7d}"
+                    totalUsers: "{plg_total_users}"
+                    newUsers7d: "{plg_new_users_7d}"
+                    paidOrgs: "{plg_paid_orgs}"
+                    events7d: "{plg_events_7d}"
+                    topChannel: "{plg_top_channel}"
+      "2/4":
+        - id: build_pulse_payload_2_of_4
+          kind: call
+          call: values.set
+          args:
+            values:
+              pulse_payload_json:
+                schema: growth.pulse/v1
+                runId: "{pulse_run_id}"
+                date: "{pulse_date}"
+                collectionConfidence: 50
+                sourcesOk: 2
+                sourcesTotal: 4
+                degraded: true
+                failedSources: "{c_failed_sources}"
+                sources:
+                  github:
+                    ok: "{gh_ok}"
+                    status: "{gh_status}"
+                    metric: "{gh_summary}"
+                    ref: "{gh_ref}"
+                    sourceKind: "{gh_source_kind}"
+                    package: "{gh_npm_package}"
+                    downloads: "{gh_summary}"
+                    start: "{gh_npm_start}"
+                    end: "{gh_npm_end}"
+                  hn:
+                    ok: "{hn_ok}"
+                    status: "{hn_status}"
+                    metric: "{hn_summary}"
+                    ref: "{hn_ref}"
+                    threads:
+                      - id: "{hn_item_0_id}"
+                        title: "{hn_item_0_title}"
+                        points: "{hn_item_0_points}"
+                        comments: "{hn_item_0_comments}"
+                        createdAt: "{hn_item_0_created}"
+                        url: "{hn_item_0_url}"
+                      - id: "{hn_item_1_id}"
+                        title: "{hn_item_1_title}"
+                        points: "{hn_item_1_points}"
+                        comments: "{hn_item_1_comments}"
+                        createdAt: "{hn_item_1_created}"
+                        url: "{hn_item_1_url}"
+                      - id: "{hn_item_2_id}"
+                        title: "{hn_item_2_title}"
+                        points: "{hn_item_2_points}"
+                        comments: "{hn_item_2_comments}"
+                        createdAt: "{hn_item_2_created}"
+                        url: "{hn_item_2_url}"
+                  search_console:
+                    ok: "{gsc_ok}"
+                    status: "{gsc_status}"
+                    metric: "{gsc_summary}"
+                    ref: "{gsc_ref}"
+                    topPage:
+                      page: "{gsc_top_page}"
+                      position: "{gsc_top_page_position}"
+                      impressions: "{gsc_top_page_impressions}"
+                  x_owned:
+                    ok: "{x_ok}"
+                    status: "{x_status}"
+                    metric: "{x_summary}"
+                    ref: "{x_ref}"
+                  plg_signals:
+                    ok: "{plg_ok}"
+                    status: "{plg_status}"
+                    mode: "{plg_mode}"
+                    metric: "{plg_summary}"
+                    ref: "{plg_ref}"
+                    totalOrgs: "{plg_total_orgs}"
+                    newOrgs7d: "{plg_new_orgs_7d}"
+                    totalUsers: "{plg_total_users}"
+                    newUsers7d: "{plg_new_users_7d}"
+                    paidOrgs: "{plg_paid_orgs}"
+                    events7d: "{plg_events_7d}"
+                    topChannel: "{plg_top_channel}"
+      "1/4":
+        - id: build_pulse_payload_1_of_4
+          kind: call
+          call: values.set
+          args:
+            values:
+              pulse_payload_json:
+                schema: growth.pulse/v1
+                runId: "{pulse_run_id}"
+                date: "{pulse_date}"
+                collectionConfidence: 25
+                sourcesOk: 1
+                sourcesTotal: 4
+                degraded: true
+                failedSources: "{c_failed_sources}"
+                sources:
+                  github:
+                    ok: "{gh_ok}"
+                    status: "{gh_status}"
+                    metric: "{gh_summary}"
+                    ref: "{gh_ref}"
+                    sourceKind: "{gh_source_kind}"
+                    package: "{gh_npm_package}"
+                    downloads: "{gh_summary}"
+                    start: "{gh_npm_start}"
+                    end: "{gh_npm_end}"
+                  hn:
+                    ok: "{hn_ok}"
+                    status: "{hn_status}"
+                    metric: "{hn_summary}"
+                    ref: "{hn_ref}"
+                    threads:
+                      - id: "{hn_item_0_id}"
+                        title: "{hn_item_0_title}"
+                        points: "{hn_item_0_points}"
+                        comments: "{hn_item_0_comments}"
+                        createdAt: "{hn_item_0_created}"
+                        url: "{hn_item_0_url}"
+                      - id: "{hn_item_1_id}"
+                        title: "{hn_item_1_title}"
+                        points: "{hn_item_1_points}"
+                        comments: "{hn_item_1_comments}"
+                        createdAt: "{hn_item_1_created}"
+                        url: "{hn_item_1_url}"
+                      - id: "{hn_item_2_id}"
+                        title: "{hn_item_2_title}"
+                        points: "{hn_item_2_points}"
+                        comments: "{hn_item_2_comments}"
+                        createdAt: "{hn_item_2_created}"
+                        url: "{hn_item_2_url}"
+                  search_console:
+                    ok: "{gsc_ok}"
+                    status: "{gsc_status}"
+                    metric: "{gsc_summary}"
+                    ref: "{gsc_ref}"
+                    topPage:
+                      page: "{gsc_top_page}"
+                      position: "{gsc_top_page_position}"
+                      impressions: "{gsc_top_page_impressions}"
+                  x_owned:
+                    ok: "{x_ok}"
+                    status: "{x_status}"
+                    metric: "{x_summary}"
+                    ref: "{x_ref}"
+                  plg_signals:
+                    ok: "{plg_ok}"
+                    status: "{plg_status}"
+                    mode: "{plg_mode}"
+                    metric: "{plg_summary}"
+                    ref: "{plg_ref}"
+                    totalOrgs: "{plg_total_orgs}"
+                    newOrgs7d: "{plg_new_orgs_7d}"
+                    totalUsers: "{plg_total_users}"
+                    newUsers7d: "{plg_new_users_7d}"
+                    paidOrgs: "{plg_paid_orgs}"
+                    events7d: "{plg_events_7d}"
+                    topChannel: "{plg_top_channel}"
+      "0/4":
+        - id: build_pulse_payload_0_of_4
+          kind: call
+          call: values.set
+          args:
+            values:
+              pulse_payload_json:
+                schema: growth.pulse/v1
+                runId: "{pulse_run_id}"
+                date: "{pulse_date}"
+                collectionConfidence: 0
+                sourcesOk: 0
+                sourcesTotal: 4
+                degraded: true
+                failedSources: "{c_failed_sources}"
+                sources:
+                  github:
+                    ok: "{gh_ok}"
+                    status: "{gh_status}"
+                    metric: "{gh_summary}"
+                    ref: "{gh_ref}"
+                    sourceKind: "{gh_source_kind}"
+                    package: "{gh_npm_package}"
+                    downloads: "{gh_summary}"
+                    start: "{gh_npm_start}"
+                    end: "{gh_npm_end}"
+                  hn:
+                    ok: "{hn_ok}"
+                    status: "{hn_status}"
+                    metric: "{hn_summary}"
+                    ref: "{hn_ref}"
+                    threads:
+                      - id: "{hn_item_0_id}"
+                        title: "{hn_item_0_title}"
+                        points: "{hn_item_0_points}"
+                        comments: "{hn_item_0_comments}"
+                        createdAt: "{hn_item_0_created}"
+                        url: "{hn_item_0_url}"
+                      - id: "{hn_item_1_id}"
+                        title: "{hn_item_1_title}"
+                        points: "{hn_item_1_points}"
+                        comments: "{hn_item_1_comments}"
+                        createdAt: "{hn_item_1_created}"
+                        url: "{hn_item_1_url}"
+                      - id: "{hn_item_2_id}"
+                        title: "{hn_item_2_title}"
+                        points: "{hn_item_2_points}"
+                        comments: "{hn_item_2_comments}"
+                        createdAt: "{hn_item_2_created}"
+                        url: "{hn_item_2_url}"
+                  search_console:
+                    ok: "{gsc_ok}"
+                    status: "{gsc_status}"
+                    metric: "{gsc_summary}"
+                    ref: "{gsc_ref}"
+                    topPage:
+                      page: "{gsc_top_page}"
+                      position: "{gsc_top_page_position}"
+                      impressions: "{gsc_top_page_impressions}"
+                  x_owned:
+                    ok: "{x_ok}"
+                    status: "{x_status}"
+                    metric: "{x_summary}"
+                    ref: "{x_ref}"
+                  plg_signals:
+                    ok: "{plg_ok}"
+                    status: "{plg_status}"
+                    mode: "{plg_mode}"
+                    metric: "{plg_summary}"
+                    ref: "{plg_ref}"
+                    totalOrgs: "{plg_total_orgs}"
+                    newOrgs7d: "{plg_new_orgs_7d}"
+                    totalUsers: "{plg_total_users}"
+                    newUsers7d: "{plg_new_users_7d}"
+                    paidOrgs: "{plg_paid_orgs}"
+                    events7d: "{plg_events_7d}"
+                    topChannel: "{plg_top_channel}"
+    default:
+      - id: build_pulse_payload_0
+        kind: call
+        call: values.set
+        args:
+          values:
+            pulse_payload_json:
+              schema: growth.pulse/v1
+              runId: "{pulse_run_id}"
+              date: "{pulse_date}"
+              collectionConfidence: 0
+              sourcesOk: 0
+              sourcesTotal: 5
+              degraded: true
+              failedSources: "{c_failed_sources}"
+              sources:
+                github:
+                  ok: "{gh_ok}"
+                  status: "{gh_status}"
+                  metric: "{gh_summary}"
+                  ref: "{gh_ref}"
+                  sourceKind: "{gh_source_kind}"
+                  package: "{gh_npm_package}"
+                  downloads: "{gh_summary}"
+                  start: "{gh_npm_start}"
+                  end: "{gh_npm_end}"
+                hn:
+                  ok: "{hn_ok}"
+                  status: "{hn_status}"
+                  metric: "{hn_summary}"
+                  ref: "{hn_ref}"
+                  threads:
+                    - id: "{hn_item_0_id}"
+                      title: "{hn_item_0_title}"
+                      points: "{hn_item_0_points}"
+                      comments: "{hn_item_0_comments}"
+                      createdAt: "{hn_item_0_created}"
+                      url: "{hn_item_0_url}"
+                    - id: "{hn_item_1_id}"
+                      title: "{hn_item_1_title}"
+                      points: "{hn_item_1_points}"
+                      comments: "{hn_item_1_comments}"
+                      createdAt: "{hn_item_1_created}"
+                      url: "{hn_item_1_url}"
+                    - id: "{hn_item_2_id}"
+                      title: "{hn_item_2_title}"
+                      points: "{hn_item_2_points}"
+                      comments: "{hn_item_2_comments}"
+                      createdAt: "{hn_item_2_created}"
+                      url: "{hn_item_2_url}"
+                search_console:
+                  ok: "{gsc_ok}"
+                  status: "{gsc_status}"
+                  metric: "{gsc_summary}"
+                  ref: "{gsc_ref}"
+                  topPage:
+                    page: "{gsc_top_page}"
+                    position: "{gsc_top_page_position}"
+                    impressions: "{gsc_top_page_impressions}"
+                x_owned:
+                  ok: "{x_ok}"
+                  status: "{x_status}"
+                  metric: "{x_summary}"
+                  ref: "{x_ref}"
+                plg_signals:
+                  ok: "{plg_ok}"
+                  status: "{plg_status}"
+                  mode: "{plg_mode}"
+                  metric: "{plg_summary}"
+                  ref: "{plg_ref}"
+                  totalOrgs: "{plg_total_orgs}"
+                  newOrgs7d: "{plg_new_orgs_7d}"
+                  totalUsers: "{plg_total_users}"
+                  newUsers7d: "{plg_new_users_7d}"
+                  paidOrgs: "{plg_paid_orgs}"
+                  events7d: "{plg_events_7d}"
+                  topChannel: "{plg_top_channel}"
+  - id: read_existing_pulse
+    kind: call
+    call: storage.databases_query
+    retries: 1
+    args:
+      id: "{growth_db_id}"
+      name: "{growth_db_name}"
+      kind: read
+      key: 1
+    outputs:
+      pulse_existing: payload
+  - id: upsert_daily_pulse
+    kind: choose
+    value: pulse_existing
+    cases:
+      "":
+        - id: insert_daily_pulse
+          kind: call
+          call: storage.databases_query
+          retries: 0
+          args:
+            id: "{growth_db_id}"
+            name: "{growth_db_name}"
+            kind: insert
+            key: 1
+            payload: "{pulse_payload_json}"
+    default:
+      - id: update_daily_pulse
+        kind: call
+        call: storage.databases_query
+        retries: 0
+        args:
+          id: "{growth_db_id}"
+          name: "{growth_db_name}"
+          kind: update
+          key: 1
+          payload: "{pulse_payload_json}"
+  - id: mirror_pulse_artifact_db
+    kind: call
+    call: artifacts.db_op
+    retries: 0
+    onError: continue
+    args:
+      artifactId: "{growth_artifact_id}"
+      op: set
+      path: "pulse/latest"
+      data:
+        schema: growth.pulse/v1
+        runId: "{pulse_run_id}"
+        date: "{pulse_date}"
+        collectionConfidence: "{c_score}"
+        sourcesOk: "{c_ok_count}"
+        sourcesTotal: "{c_sources_total}"
+        degraded: "{c_degraded}"
+        failedSources: "{c_failed_sources}"
+        sources:
+          github:
+            ok: "{gh_ok}"
+            status: "{gh_status}"
+            metric: "{gh_summary}"
+            ref: "{gh_ref}"
+            sourceKind: "{gh_source_kind}"
+            package: "{gh_npm_package}"
+            downloads: "{gh_summary}"
+            start: "{gh_npm_start}"
+            end: "{gh_npm_end}"
+          hn:
+            ok: "{hn_ok}"
+            status: "{hn_status}"
+            metric: "{hn_summary}"
+            ref: "{hn_ref}"
+            threads:
+              - id: "{hn_item_0_id}"
+                title: "{hn_item_0_title}"
+                points: "{hn_item_0_points}"
+                comments: "{hn_item_0_comments}"
+                createdAt: "{hn_item_0_created}"
+                url: "{hn_item_0_url}"
+              - id: "{hn_item_1_id}"
+                title: "{hn_item_1_title}"
+                points: "{hn_item_1_points}"
+                comments: "{hn_item_1_comments}"
+                createdAt: "{hn_item_1_created}"
+                url: "{hn_item_1_url}"
+              - id: "{hn_item_2_id}"
+                title: "{hn_item_2_title}"
+                points: "{hn_item_2_points}"
+                comments: "{hn_item_2_comments}"
+                createdAt: "{hn_item_2_created}"
+                url: "{hn_item_2_url}"
+          search_console:
+            ok: "{gsc_ok}"
+            status: "{gsc_status}"
+            metric: "{gsc_summary}"
+            ref: "{gsc_ref}"
+            topPage:
+              page: "{gsc_top_page}"
+              position: "{gsc_top_page_position}"
+              impressions: "{gsc_top_page_impressions}"
+          x_owned:
+            ok: "{x_ok}"
+            status: "{x_status}"
+            metric: "{x_summary}"
+            ref: "{x_ref}"
+          plg_signals:
+            ok: "{plg_ok}"
+            status: "{plg_status}"
+            mode: "{plg_mode}"
+            metric: "{plg_summary}"
+            ref: "{plg_ref}"
+            totalOrgs: "{plg_total_orgs}"
+            newOrgs7d: "{plg_new_orgs_7d}"
+            totalUsers: "{plg_total_users}"
+            newUsers7d: "{plg_new_users_7d}"
+            paidOrgs: "{plg_paid_orgs}"
+            events7d: "{plg_events_7d}"
+            topChannel: "{plg_top_channel}"
+  - id: alert_if_degraded
+    kind: choose
+    value: c_degraded
+    cases:
+      "true":
+        - id: create_degraded_alert
+          kind: call
+          call: inbox.create
+          retries: 0
+          args:
+            kind: "growth-telemetry-alert"
+            ticket: "growth-pulse"
+            flowId: "{pulse_run_id}"
+            replaceOpen: true
+            what: "Daily growth pulse degraded (C={c_score}/100)"
+            cause: "Failed sources: {c_failed_sources} ({c_ok_count}/{c_sources_total} healthy). Collection Confidence fell below 85."
+            action: "Inspect failed collector credentials or upstream availability in the Growth OS Living Artifact."
+        - id: mark_alert_created
+          kind: call
+          call: values.set
+          args:
+            values:
+              alert_created: "true"
+    default:
+      - id: mark_alert_skipped
+        kind: call
+        call: values.set
+        args:
+          values:
+            alert_created: "false"

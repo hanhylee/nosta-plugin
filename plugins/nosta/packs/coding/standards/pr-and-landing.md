@@ -89,9 +89,9 @@ Track PR review notes, CI checks, and mergeability cleanly:
 
 ### Preconditions Before Merging
 
-1. **Explicit authorization**: Merge only on explicit approval (or when repo `.nosta/risk-zones.yaml` explicitly permits automated merge for the classified tier). Never bypass branch protection with `--admin`.
-2. **Up-to-date & green**: Confirm `state == OPEN`, `draft == false`, `mergeable == MERGEABLE`, `behindBy == 0`, and all required checks passed right before merging.
-3. **Match repo merge method**: Follow the repository's history/policy (`--squash`, `--merge`, or `--rebase`).
+1. Only auto-merge authorized deliveries to `staging`. Honor explicit custom approvals and branch protection. Promotion to `main` and production deployment require explicit owner approval through `release_review`. Never bypass protection with `--admin`.
+2. Verify the passing end-of-build review against the exact HEAD, base, approved Spec and current evidence. Ship and Land PR reuse that result without another reviewer. If HEAD or the base changes, refresh proof, rerun timed checks and independent review, and verify the new pair before merging.
+3. For staging, check live state immediately before merging. Verify the PR is open, ready, targets `staging`, matches the reviewed HEAD, is mergeable with `behindBy === 0`, has no unresolved reviews and has passed all required checks. Stop on failed, pending, unknown or stale results. Squash-merge with the verified head SHA as a precondition. Confirm the merge commit landed on `staging` before completing the Flow or removing the worktree.
 
 ### Post-Merge Verification & Teardown
 

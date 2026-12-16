@@ -1,7 +1,7 @@
 name: spec
 version: 1
 workspace: default
-description: Ground the ticket in live code, define end-state invariants, a nested File Tree, and a Proof Plan, run risk-scoped objective read-only Spec Review (fast-pass on small leaf changes), and pause at the single human approval gate.
+description: Ground the ticket in live code, define end-state invariants, a nested File Tree, and a Proof Plan, run independent read-only Spec Review, and pause at the single human approval gate.
 defaultTab: overview
 tabs:
   - id: overview
@@ -11,7 +11,7 @@ tabs:
   - id: diff
     description: Cumulative branch diff against base rendered via difit.
   - id: ship
-    description: Single-tab verification record using Nosta ProofBundle components, unified review verdict, risk tier, and rollback notes.
+    description: Single-tab verification record using Nosta ProofBundle components, unified review verdict, live-only gaps, and rollback notes.
 evidence:
   required: true
   artifacts:
@@ -24,10 +24,10 @@ guards:
 steps:
   - id: write_spec
     kind: agent
-    prompt: Ground the ticket in live repository code at origin/staging, spike any reported bug or frontend UI change (including UI sandbox screenshots), and publish one clear Spec artifact (slot "spec") with specific nouns, end-state invariants, a nested File Tree (never a File Plan table), and the Proof Plan using existing ProofBundle components.
+    prompt: Read build-artifact before drafting the Spec and follow its layout and visual review. Ground the ticket in live repository code at origin/staging, spike any reported bug or frontend UI change (including UI sandbox screenshots), and publish one clear Spec artifact (slot "spec") with specific nouns, end-state invariants, a nested File Tree (never a File Plan table), and the Proof Plan using existing ProofBundle components.
   - id: review_spec
     kind: agent
-    prompt: For medium, critical, or cross-boundary specs (schema, auth, API contracts, multi-file refactors, or UI architecture), run a fresh, read-only, objective Spec Review with zero author chat history against live repo code — auditing premise, simplicity, cited files/callers/schemas, invariant specificity, UI spike presence, File Tree accuracy, and Proof Plan adequacy — and resolve all P1 and P2 findings before advancing. For small, single-surface leaf changes, fast-pass with a concise sanity check and rely on the final unified Ship Review.
+    prompt: Check the published Spec against build-artifact. Run a fresh, read-only, objective Spec Review with zero author chat history against live repo code — auditing premise, simplicity, cited files/callers/schemas, invariant specificity, UI spike presence, File Tree accuracy, and Proof Plan adequacy — and resolve all P1 and P2 findings before advancing.
   - id: approve_spec
     kind: wait
     signal: spec_approved

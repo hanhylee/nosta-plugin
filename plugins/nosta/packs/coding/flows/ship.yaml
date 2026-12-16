@@ -1,7 +1,7 @@
 name: ship
-version: 1
+version: 3
 workspace: default
-description: Publish the cumulative difit diff and single Ship verification tab, run the unified Ship Review, classify risk against origin/staging, pause for human approval on critical risk zones, and merge into staging.
+description: Verify the current PR and squash-merge an authorized staging delivery after all checks pass.
 defaultTab: overview
 tabs:
   - id: overview
@@ -11,40 +11,36 @@ tabs:
   - id: diff
     description: Cumulative branch diff against base rendered via difit.
   - id: ship
-    description: Single-tab verification record using Nosta ProofBundle components, unified review verdict, risk tier, live-only gaps, and rollback notes.
+    description: Single-tab verification record using Nosta ProofBundle components, unified review verdict, live-only gaps, and rollback notes.
 evidence:
   required: true
   artifacts:
     - ship
   checks:
     - review_ship
-    - classify_risk
-guards:
-  approvalNodes:
-    - approve_critical_ship
 steps:
   - id: assemble_ship
     kind: agent
-    prompt: Publish the cumulative difit diff and single Ship verification artifact (slot "ship") using existing Nosta ProofBundle components (command-trace, visual-diff, schema-diff, latency-benchmark, spec-diagrams) plus timed gates, live-only gaps, and rollback notes.
+    prompt: Use build-artifact for Ship layout and visual review. Publish the already reviewed cumulative difit diff and single Ship verification artifact (slot "ship") using existing Nosta ProofBundle components (command-trace, visual-diff, schema-diff, latency-benchmark, spec-diagrams) plus timed gates, live-only gaps, and rollback notes.
   - id: review_ship
     kind: agent
-    prompt: Run one fresh, read-only unified Ship Review checking code quality, test rigor, and Ship proof completeness against the approved Spec. Resolve all P1 and P2 findings and confirm behindBy === 0 against origin/staging before advancing.
-  - id: classify_risk
-    kind: command
-    where: local
-    run: nosta classify-risk --base origin/staging --gate ship
-  - id: risk_gate
-    kind: choose
-    value: gate_action
-    cases:
-      auto: []
-    default:
-      - id: approve_critical_ship
-        kind: wait
-        signal: ship_approved
-        what: "Approve critical-risk merge to staging"
-        cause: "Diff matched a critical or hitl risk zone against origin/staging"
-        action: "Inspect the Diff and Ship tabs, then Approve to merge into staging or Reject to keep paused."
+    prompt: >-
+      Confirm the authorized target is staging and the reviewed spec has owner approval.
+      Open or reuse the PR against staging. Fetch origin/staging, resolve conflicts and review threads,
+      and verify the current PR head matches the local commit. Require green timed gates, current proof,
+      and an eligible independent review for this exact build via nosta final-review check.
+      Reuse the recorded decision. Never launch another reviewer here.
+      Require all required checks to pass, mergeability === "mergeable" and behindBy === 0.
+      Fail this step on missing, unknown, pending, stale or failed evidence. Return the verified PR number,
+      exact head SHA and staging SHA as verifiedPr, verifiedHead and verifiedBase step values.
   - id: merge_staging
     kind: agent
-    prompt: Confirm mergeability === "mergeable", behindBy === 0, and unified Ship Review P1/P2 === 0 at HEAD, then open or merge the PR into staging and mark the bound Flow complete.
+    prompt: >-
+      Only for an authorized staging delivery, recheck PR #{verifiedPr} against staging immediately
+      before merging. Require unchanged head and base SHAs, current green checks, resolved review threads,
+      fresh evidence, an unchanged eligible nosta final-review check, mergeability === "mergeable" and behindBy === 0.
+      Stop on any unknown or failed check or missing review values. Repeat verification after any head or base change.
+      Squash-merge once into staging with expected head SHA {verifiedHead} and base SHA {verifiedBase}.
+      Respect branch protections. For github.merge_pr set headSha, expectedBaseSha and expectedBase staging.
+      Confirm the PR merged into staging before reporting success, completing the Flow and cleaning up
+      the task worktree. Never promote to main or deploy. Production requires a separate approved release.

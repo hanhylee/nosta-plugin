@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "name": "growth",
+  "description": "Core Hybrid growth engine: daily telemetry pulse, weekly synthesis brief, editorial/SEO/AEO loops, marketing distribution, D1 CRM sales pipeline, and live Growth OS artifact.",
+  "extends": []
+}

@@ -8,7 +8,7 @@ Reference guide for clear technical writing, commit messages, Mermaid diagrams, 
 
 Applies to tickets, specs, PR descriptions, commit messages, and documentation.
 
-- **Lead with the problem and impact**: State what is wrong or needed (with measured numbers or concrete examples where available), what changes, and how it is verified.
+- **Lead with the reader’s decision.** For specs and Ship dossiers, follow `build-artifact` for the opening and layout. For other technical writing, start with the problem and its impact. Explain what changes and how it is verified, using measurements or concrete examples where available.
 - **Be concrete and specific**: Name exact commands, routes, flags, files, and units (`model call`, `thread`, `query`) rather than vague terms (`thing`, `stuff`, `handling`, `logic`). Always identify what kind of entity every identifier is on first use (for example: "`stale-active-flows` flow", "`in_progress` and `awaiting_verify` states", "`flows` table", "`slot: "ship"` page slot") — never drop bare shorthand without its noun.
 - **Always use a File Tree, never a File Plan table**: Whenever listing changed or planned files in specs, PR descriptions, or Ship artifacts, render one nested `tree` per repository (`├──`/`└──`, `+`/`~`/`-`, one folder per line, plain `#` comments, `<= 120` chars per line, followed by `Data migrations:`).
 - **Keep prose scannable**: Prefer short, direct sentences, clear headings, and compact lists or tables over walls of text. Cut filler phrases that add no information.

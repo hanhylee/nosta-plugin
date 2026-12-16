@@ -1,16 +1,17 @@
 name: review
-version: 1
+version: 2
 workspace: default
-description: Run one unified, fresh, read-only Ship Review checking code quality, test rigor, and Ship proof completeness together against the approved Spec.
+description: Verify the independent review of the complete build and draft Ship dossier.
 evidence:
   required: true
-  artifacts:
-    - findings.md
   checks:
     - review_diff
 steps:
   - id: review_diff
     kind: agent
-    prompt: Run one fresh, read-only unified Ship Review against the approved Spec, cumulative diff, added or modified tests, and single Ship tab ProofBundle evidence. Audit correctness, security, simplicity, reuse, caller impact, real-behavior test rigor (no mock-echoing or false-green traps), and fresh blast-radius proof coverage at HEAD. Return verdict PASS only when P1 and P2 findings are zero.
-    outputs:
-      - findings.md
+    prompt: >-
+      Inspect the complete draft Ship dossier using build-artifact. Run nosta final-review prepare. If pending, send only its exact prompt to one fresh,
+      read-only reviewer without history. Record the unedited response via nosta final-review record
+      and verify nosta final-review check. Missing or insufficient proof always blocks.
+      Return all findings to the implementer. After remediation refresh the entire packet and repeat.
+      Reuse the existing decision for an identical build. Never review your own work.
