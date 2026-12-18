@@ -11,6 +11,8 @@ values:
   growth_db_id: ""
   growth_db_name: "growth"
   growth_artifact_id: "art_growth_os"
+  nosta_app_origin: "https://app.nosta.dev"
+  growth_artifact_url: ""
   nosta_org_id: ""
   plg_mode: "org"
   npm_package: ""
@@ -21,8 +23,15 @@ values:
   gsc_oauth_client_id: ""
   gsc_start_date: ""
   gsc_end_date: ""
+  gsc_28d_start_date: ""
   x_username: ""
   pulse_date: ""
+  seo_report_inbox_enabled: "false"
+  seo_email_provider: ""
+  seo_cloudflare_account_id: ""
+  seo_email_from: ""
+  seo_email_to: ""
+  seo_email_fallback_to_nosta: "true"
 steps:
   - id: capture_pulse_run_id
     kind: call
@@ -84,6 +93,24 @@ steps:
         args:
           values:
             gsc_end_date: "{gsc_end_date}"
+  - id: resolve_gsc_28d_start_date
+    kind: choose
+    value: gsc_28d_start_date
+    cases:
+      "":
+        - id: default_gsc_28d_start_date
+          kind: call
+          call: values.set
+          args:
+            values:
+              gsc_28d_start_date: "{date_28d_ago_utc}"
+    default:
+      - id: keep_gsc_28d_start_date
+        kind: call
+        call: values.set
+        args:
+          values:
+            gsc_28d_start_date: "{gsc_28d_start_date}"
   - id: collect_sources
     kind: parallel
     steps:
@@ -114,4 +141,8 @@ steps:
   - id: run_sync_outcomes
     kind: flow
     name: sync_outcomes
+    workspace: growth
+  - id: run_send_daily_seo_report
+    kind: flow
+    name: send_daily_seo_report
     workspace: growth

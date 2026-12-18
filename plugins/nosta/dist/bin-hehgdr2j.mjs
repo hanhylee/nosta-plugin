@@ -1,0 +1,2 @@
+import{bm,$t,on}from"./bin-xgwdbcp0.mjs";import{Xc,$f,Zc,Jc}from"./bin-6fbpxqmc.mjs";var c=on(()=>Xc({defs:Jc("mcp"),includeCallTool:!0})),Tc=on(()=>Jc("cli"));var ig=(l)=>{let o=Zc(l);return o?.surfaces.cli?o:null};async function r(l){let o=$f(l);if(!o.success)throw o.error;return l.backend.request(o.path,o.init)}async function fg(l){let o=ig(l.command);if(!o)return null;return $t(o.toolkit,bm(l.allowedToolkits)),r({def:o,args:l.args,backend:l.backend,surface:"cli"})}
+export{Tc,ig,fg};

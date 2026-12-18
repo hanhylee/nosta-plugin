@@ -44,6 +44,7 @@ steps:
     call: values.set
     args:
       values:
+        guard_stage: "brief"
         pulse_snapshot: ""
         outcomes_snapshot: ""
         brief_existing: ""
@@ -59,6 +60,9 @@ steps:
         route_fact_stale: "false"
         diff_marketing_summary: ""
         editorial_validated: "false"
+        editorial_published: "false"
+        editorial_published_url: ""
+        editorial_topic_brief: ""
         editorial_title: ""
         editorial_slug: ""
         editorial_summary: ""
@@ -104,10 +108,11 @@ steps:
     args:
       id: "{growth_db_id}"
       name: "{growth_db_name}"
+      tableName: pulses
       kind: read
       key: 1
     outputs:
-      pulse_snapshot: payload
+      pulse_snapshot: row
   - id: read_outcomes_row
     kind: call
     call: storage.databases_query
@@ -115,10 +120,11 @@ steps:
     args:
       id: "{growth_db_id}"
       name: "{growth_db_name}"
+      tableName: outcomes
       kind: read
-      key: 2
+      key: 1
     outputs:
-      outcomes_snapshot: payload
+      outcomes_snapshot: row
   - id: read_prior_brief
     kind: call
     call: storage.databases_query
@@ -126,21 +132,23 @@ steps:
     args:
       id: "{growth_db_id}"
       name: "{growth_db_name}"
+      tableName: briefs
       kind: read
-      key: 10
+      key: 1
     outputs:
-      brief_existing: payload
+      brief_existing: row
   - id: read_crm_snapshot
     kind: call
-    call: storage.databases_query
+    call: artifacts.db_op
     retries: 1
+    onError: continue
     args:
-      id: "{growth_db_id}"
-      name: "{growth_db_name}"
-      kind: read
-      key: 100
+      artifactId: "{growth_artifact_id}"
+      op: list
+      path: "crm/leads/"
+      limit: 50
     outputs:
-      crm_snapshot: payload
+      crm_snapshot: result.records
   - id: reconcile_signals
     kind: restricted_agent
     runtime: vm
@@ -189,35 +197,25 @@ steps:
       shipped change impacts a proof card or public pricing/capability route, else "false") and diff_marketing_summary.
       Evaluate GSC Page-2 striking-distance rows (positions 8-20) from sources.search_console.topPage in pulse_snapshot;
       treat GSC Page-2 data as unavailable whenever sources.search_console.topPage.page is empty. Emit
-      editorial_mode ("refresh_existing" when refreshing a striking-distance or slipping seo_article found in
-      editorial_inventory, else "new_draft"), editorial_existing_id (existing artifact ID from editorial_inventory for
-      refresh_existing, empty string "" for new_draft), and editorial_expected_revision (currentRevision string of that
-      existing artifact, default "1").
-      Draft editorial candidate fields conforming to AEO rules (or set editorial_mode to "skip" with empty
-      editorial_* fields when intentionally omitting an editorial draft this week):
-      - editorial_title ends with "?" and is <= 160 chars;
-      - editorial_slug matches ^[a-z0-9]+(-[a-z0-9]+)*$ and is <= 100 chars;
-      - editorial_summary is a 40-80 word direct answer leading with a concrete repo-verified receipt or real trace;
-      - editorial_body has >= 2 practitioner Q&A ## H2 headings, zero H1, zero raw HTML, and internal links ONLY to verified
-        pages under {site_url} or specific deep pages under {docs_url} (as governed by .nosta/brand/channel-playbooks.md);
-      - for new_draft, neither editorial_slug nor editorial_title duplicates any record in editorial_inventory;
-      - editorial_before, editorial_after, and editorial_rule form a concrete non-empty example triplet.
-      The isolated post-hook deterministically computes the authoritative editorial_validated verdict from the
-      candidate fields and trusted inputs and renders the verified 1200x750 PNG cover.
-      Optionally emit editorial_cover_motif (one of bridge, review, fork, court, steps, tower, branches, arcade,
-      missing, columns, path).
-      Ground social_brand_draft (product post for {brand_social_handle}) and social_founder_draft
-      (architectural reflection for {founder_social_handle}) in real verified facts while
-      preserving strict {brand_social_handle} vs {founder_social_handle} voice separation.
+      editorial_mode ("refresh_existing" when refreshing a published striking-distance or slipping seo_article found in
+      editorial_inventory, "skip" when intentionally omitting an editorial this week, else "new_draft"),
+      editorial_existing_id (existing artifact ID from editorial_inventory for refresh_existing, empty string "" otherwise),
+      editorial_expected_revision (currentRevision string of that existing artifact, "" otherwise), editorial_slug
+      (existing published slug for refresh_existing, "" otherwise), and editorial_topic_brief (concise research brief
+      naming one sharp practitioner question, why now from verified signals, target ICP lane, and key facts — do NOT
+      write full editorial prose here; downstream draft_editorial runs staged skeleton, outline review, drafting, and
+      draft review).
+      Only emit social_brand_draft and social_founder_draft here when editorial_mode is "skip" (evergreen or
+      release-grounded posts); when an editorial is planned, leave social_brand_draft and social_founder_draft as ""
+      because draft_editorial writes and reviews the aligned social pair from the finished editorial.
       Compute Claim Confidence E (0-100) from verified primary sources and telemetry health.
       Write a concise weekly executive brief to weekly-brief.md.
       Write a flat JSON object of strings to $NOSTA_VALUES_FILE with keys:
       week_date (UTC YYYY-MM-DD), claim_confidence, brief_summary, brief_executive_summary,
       brief_recommended_moves (JSON array of {title, why}), brief_question_notes (JSON object keyed by question index with {summary, gap}),
       brief_hn_notes (JSON object keyed by HN thread id with {tag, what, angle}), route_fact_stale,
-      diff_marketing_summary, editorial_validated, editorial_mode, editorial_existing_id, editorial_expected_revision,
-      editorial_title, editorial_slug, editorial_summary, editorial_body, editorial_before, editorial_after,
-      editorial_rule, editorial_cover_motif, social_brand_draft, social_founder_draft, demo_artifact_url, sales_target_id,
+      diff_marketing_summary, editorial_mode, editorial_existing_id, editorial_expected_revision, editorial_slug,
+      editorial_topic_brief, social_brand_draft, social_founder_draft, demo_artifact_url, sales_target_id,
       sales_recipient, sales_score, sales_suppressed,
       sales_consent, sales_cooldown_active, sales_subject, sales_copy.
   - id: derive_claim_gate_pass
@@ -710,88 +708,6 @@ steps:
         args:
           values:
             sales_qualified: "false"
-  - id: build_brief_flag_key
-    kind: call
-    call: values.set
-    args:
-      values:
-        brief_flag_key: "{claim_gate_pass}:{route_fact_stale}"
-  - id: build_brief_payload
-    kind: choose
-    value: brief_flag_key
-    cases:
-      "true:true":
-        - id: build_brief_payload_tt
-          kind: call
-          call: values.set
-          args:
-            values:
-              brief_payload_json:
-                schema: growth.brief/v1
-                runId: "{run}"
-                weekDate: "{week_date}"
-                claimConfidence: "{claim_confidence}"
-                claimGatePass: true
-                routeFactStale: true
-                editorialMode: "{editorial_mode}"
-                summary: "{brief_summary}"
-                editorialSlug: "{editorial_slug}"
-                salesTargetId: "{sales_target_id}"
-                salesScore: "{sales_score}"
-      "true:false":
-        - id: build_brief_payload_tf
-          kind: call
-          call: values.set
-          args:
-            values:
-              brief_payload_json:
-                schema: growth.brief/v1
-                runId: "{run}"
-                weekDate: "{week_date}"
-                claimConfidence: "{claim_confidence}"
-                claimGatePass: true
-                routeFactStale: false
-                editorialMode: "{editorial_mode}"
-                summary: "{brief_summary}"
-                editorialSlug: "{editorial_slug}"
-                salesTargetId: "{sales_target_id}"
-                salesScore: "{sales_score}"
-      "false:true":
-        - id: build_brief_payload_ft
-          kind: call
-          call: values.set
-          args:
-            values:
-              brief_payload_json:
-                schema: growth.brief/v1
-                runId: "{run}"
-                weekDate: "{week_date}"
-                claimConfidence: "{claim_confidence}"
-                claimGatePass: false
-                routeFactStale: true
-                editorialMode: "{editorial_mode}"
-                summary: "{brief_summary}"
-                editorialSlug: "{editorial_slug}"
-                salesTargetId: "{sales_target_id}"
-                salesScore: "{sales_score}"
-    default:
-      - id: build_brief_payload_ff
-        kind: call
-        call: values.set
-        args:
-          values:
-            brief_payload_json:
-              schema: growth.brief/v1
-              runId: "{run}"
-              weekDate: "{week_date}"
-              claimConfidence: "{claim_confidence}"
-              claimGatePass: false
-              routeFactStale: false
-              editorialMode: "{editorial_mode}"
-              summary: "{brief_summary}"
-              editorialSlug: "{editorial_slug}"
-              salesTargetId: "{sales_target_id}"
-              salesScore: "{sales_score}"
   - id: upsert_weekly_brief
     kind: choose
     value: brief_existing
@@ -804,9 +720,20 @@ steps:
           args:
             id: "{growth_db_id}"
             name: "{growth_db_name}"
+            tableName: briefs
             kind: insert
-            key: 10
-            payload: "{brief_payload_json}"
+            key: 1
+            values:
+              week_date: "{week_date}"
+              run_id: "{run}"
+              claim_confidence: "{claim_confidence}"
+              claim_gate_pass: "{claim_gate_pass}"
+              route_fact_stale: "{route_fact_stale}"
+              editorial_mode: "{editorial_mode}"
+              summary: "{brief_summary}"
+              editorial_slug: "{editorial_slug}"
+              sales_target_id: "{sales_target_id}"
+              sales_score: "{sales_score}"
     default:
       - id: update_weekly_brief
         kind: call
@@ -815,9 +742,20 @@ steps:
         args:
           id: "{growth_db_id}"
           name: "{growth_db_name}"
+          tableName: briefs
           kind: update
-          key: 10
-          payload: "{brief_payload_json}"
+          key: 1
+          values:
+            week_date: "{week_date}"
+            run_id: "{run}"
+            claim_confidence: "{claim_confidence}"
+            claim_gate_pass: "{claim_gate_pass}"
+            route_fact_stale: "{route_fact_stale}"
+            editorial_mode: "{editorial_mode}"
+            summary: "{brief_summary}"
+            editorial_slug: "{editorial_slug}"
+            sales_target_id: "{sales_target_id}"
+            sales_score: "{sales_score}"
   - id: sync_private_brief_artifact
     kind: call
     call: artifacts.db_op

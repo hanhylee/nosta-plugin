@@ -19,7 +19,7 @@ Modes: (1) **Living Artifacts** (`artifacts_*` Remote MCP, zero CLI on `PATH`: t
 ## Routing (Need → Type → Guide Modules)
 - Cockpit, runbook, code/prompt showcase, 0-HTML tool → `dashboard` (`yaml`, `tokens`, `review`)
 - Interactive HTML/JS (Frame CSP) → `app` (`app-kit`, `tokens`, `interactive`, `review`)
-- Spec, RFC, design decision, ship proof → `flow_page` (`slot: "spec"` / `"ship"`; `spec`, `diagnostics`, `diagram`, `review`)
+- Spec, RFC, design decision, ship proof → `flow_page` (`slot: "spec"` / `"ship"`; `spec`, `diagnostics`, `verification`, `diagram`, `review`)
 - Charts, diagrams, traces → `flow_page` / `dashboard` (`chart`, `diagram`, `diagnostics`)
 
 ## Guardrails, Lint & Review

@@ -1,1 +1,0 @@
-import"./bin-2zn4pqpp.mjs";import{e}from"./bin-m3g0zbh7.mjs";import{Ss,bp,gr,ks}from"./bin-8b6jjgyg.mjs";import"./bin-kasa1ka7.mjs";var n={parser:Ss,get db(){return new gr(2)},renderer:bp,styles:ks,init:e((t)=>{if(!t.state)t.state={};t.state.arrowMarkerAbsolute=t.arrowMarkerAbsolute},"init")};export{n as diagram};

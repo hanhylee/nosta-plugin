@@ -1,7 +1,7 @@
 name: run_sales_pipeline
 version: 1
 workspace: growth
-description: D1-backed CRM state machine (signal -> researched -> qualified -> outreach_drafted -> dispatching -> contacted | dispatch_ambiguous) with pre- and post-wait suppression/consent/cooldown/existence guards, deterministic SHA-256 copy hash, hash-bound Inbox approval gate, Idempotency-Key header, and zero-retry send.
+description: Multi-lead D1-backed CRM outreach pipeline (qualified | pitch_drafted -> outreach_drafted -> dispatching -> contacted | dispatch_ambiguous) with deterministic intHashes row keying, pre/post suppression/consent/cooldown/existence guards, pitch-artifact revision & SHA-256 tamper verification, immutable snapshot public_read share minting, hash-bound Inbox approval gate, Idempotency-Key zero-retry send, and capped offsetTime follow-ups.
 defaults:
   where: cloud
 guards:
@@ -24,7 +24,15 @@ values:
   sales_cooldown_active: "false"
   sales_subject: ""
   sales_copy: ""
+  sales_copy_intro: ""
+  sales_copy_close: ""
   sales_copy_hash: ""
+  pitch_artifact_id: ""
+  pitch_artifact_revision: ""
+  pitch_html_sha256: ""
+  pitch_preview_url: ""
+  require_pitch_artifact: "false"
+  allow_followup: "false"
 steps:
   - id: resolve_sales_week_date
     kind: choose
@@ -37,20 +45,13 @@ steps:
           args:
             values:
               week_date: "{today_utc}"
-    default:
-      - id: keep_sales_week_date
-        kind: call
-        call: values.set
-        args:
-          values:
-            week_date: "{week_date}"
+    default: []
   - id: init_crm_signal
     kind: call
     call: values.set
     args:
       values:
         crm_state: "signal"
-        crm_existing: ""
         outreach_http_ok: ""
         outreach_message_id: ""
         outreach_dispatch_confirmed: "false"
@@ -58,14 +59,51 @@ steps:
         lead_pre_consent: ""
         lead_pre_cooldown: ""
         lead_pre_state: ""
+        lead_pre_source: "exa"
+        lead_pre_icp_lane: "other"
+        lead_pre_company: ""
+        lead_pre_domain: ""
+        lead_pre_contact_name: ""
+        lead_pre_contact_provenance: "operator_verified"
+        lead_pre_followup_count: "0"
+        lead_pre_initial_sent_at: ""
+        lead_pre_pitch_id: ""
+        lead_pre_pitch_rev: ""
+        lead_pre_pitch_sha: ""
+        lead_pre_pitch_preview: ""
+        lead_pre_subject: ""
+        lead_pre_intro: ""
+        lead_pre_close: ""
         lead_post_suppressed: ""
         lead_post_consent: ""
         lead_post_cooldown: ""
         lead_post_state: ""
         lead_post_copy_hash: ""
         lead_post_recipient: ""
+        lead_post_pitch_id: ""
+        lead_post_pitch_rev: ""
+        lead_post_pitch_sha: ""
         lead_post_hash_matches: ""
         lead_post_recipient_matches: ""
+        lead_post_pitch_id_matches: "true"
+        lead_post_pitch_rev_matches: "true"
+        lead_post_pitch_sha_matches: "true"
+        live_pitch_visibility: ""
+        live_pitch_revision: ""
+        live_pitch_file_rev: ""
+        live_pitch_file_sha: ""
+        live_pitch_vis_ok: "true"
+        live_pitch_rev_ok: "true"
+        live_pitch_frev_ok: "true"
+        live_pitch_sha_ok: "true"
+        pitch_share_url: ""
+        pitch_share_token: ""
+        sales_approval_link: ""
+        sales_approval_body: ""
+        final_sales_copy: ""
+        next_followup_count: "0"
+        next_action_at: ""
+        next_initial_sent_at: ""
   - id: guard_nosta_org_id
     kind: choose
     value: nosta_org_id
@@ -74,13 +112,7 @@ steps:
         - id: end_missing_org_id
           kind: end
           state: skipped_missing_org_id
-    default:
-      - id: nosta_org_id_present
-        kind: call
-        call: values.set
-        args:
-          values:
-            org_id_checked: "true"
+    default: []
   - id: guard_outreach_from_email
     kind: choose
     value: outreach_from_email
@@ -89,13 +121,7 @@ steps:
         - id: end_missing_from_email
           kind: end
           state: skipped_missing_from_email
-    default:
-      - id: outreach_from_email_present
-        kind: call
-        call: values.set
-        args:
-          values:
-            from_email_checked: "true"
+    default: []
   - id: guard_sales_target_id
     kind: choose
     value: sales_target_id
@@ -104,53 +130,7 @@ steps:
         - id: end_missing_target_id
           kind: end
           state: skipped_incomplete_lead
-    default:
-      - id: guard_sales_recipient
-        kind: choose
-        value: sales_recipient
-        cases:
-          "":
-            - id: end_missing_recipient
-              kind: end
-              state: skipped_incomplete_lead
-        default:
-          - id: guard_sales_subject
-            kind: choose
-            value: sales_subject
-            cases:
-              "":
-                - id: end_missing_subject
-                  kind: end
-                  state: skipped_incomplete_lead
-            default:
-              - id: guard_sales_copy
-                kind: choose
-                value: sales_copy
-                cases:
-                  "":
-                    - id: end_missing_copy
-                      kind: end
-                      state: skipped_incomplete_lead
-                default:
-                  - id: compute_sales_copy_hash
-                    kind: call
-                    call: values.set
-                    args:
-                      values:
-                        lead_fields_present: "true"
-                      hashes:
-                        sales_copy_hash: "{outreach_from_email}|{outreach_from_name}|{sales_recipient}|{sales_subject}|{sales_copy}"
-  - id: read_crm_record
-    kind: call
-    call: storage.databases_query
-    retries: 1
-    args:
-      id: "{growth_db_id}"
-      name: "{growth_db_name}"
-      kind: read
-      key: 100
-    outputs:
-      crm_existing: payload
+    default: []
   - id: read_lead_record_pre_wait
     kind: call
     call: artifacts.db_op
@@ -164,12 +144,144 @@ steps:
       lead_pre_consent: result.record.data.consent
       lead_pre_cooldown: result.record.data.cooldownActive
       lead_pre_state: result.record.data.state
-  - id: mark_crm_researched
+      lead_pre_source: result.record.data.source
+      lead_pre_icp_lane: result.record.data.icpLane
+      lead_pre_company: result.record.data.company
+      lead_pre_domain: result.record.data.domain
+      lead_pre_contact_name: result.record.data.contactName
+      lead_pre_contact_provenance: result.record.data.contactProvenance
+      lead_pre_followup_count: result.record.data.followupCount
+      lead_pre_initial_sent_at: result.record.data.initialSentAt
+      lead_pre_pitch_id: result.record.data.pitchArtifactId
+      lead_pre_pitch_rev: result.record.data.pitchArtifactRevision
+      lead_pre_pitch_sha: result.record.data.pitchHtmlSha256
+      lead_pre_pitch_preview: result.record.data.pitchPreviewUrl
+      lead_pre_subject: result.record.data.salesSubject
+      lead_pre_intro: result.record.data.salesCopyIntro
+      lead_pre_close: result.record.data.salesCopyClose
+  - id: hydrate_pitch_from_lead_record
+    kind: choose
+    value: pitch_artifact_id
+    cases:
+      "":
+        - id: copy_pre_pitch_fields
+          kind: call
+          call: values.set
+          args:
+            values:
+              pitch_artifact_id: "{lead_pre_pitch_id}"
+              pitch_artifact_revision: "{lead_pre_pitch_rev}"
+              pitch_html_sha256: "{lead_pre_pitch_sha}"
+              pitch_preview_url: "{lead_pre_pitch_preview}"
+    default: []
+  - id: hydrate_subject_from_lead_record
+    kind: choose
+    value: sales_subject
+    cases:
+      "":
+        - id: copy_pre_subject
+          kind: call
+          call: values.set
+          args:
+            values:
+              sales_subject: "{lead_pre_subject}"
+    default: []
+  - id: hydrate_intro_from_lead_record
+    kind: choose
+    value: sales_copy_intro
+    cases:
+      "":
+        - id: copy_pre_intro
+          kind: call
+          call: values.set
+          args:
+            values:
+              sales_copy_intro: "{lead_pre_intro}"
+              sales_copy_close: "{lead_pre_close}"
+    default: []
+  - id: compute_required_field_flags
+    kind: call
+    call: values.set
+    args:
+      equals:
+        recip_empty: ["{sales_recipient}", ""]
+        subj_empty: ["{sales_subject}", ""]
+        pitch_intro_empty: ["{sales_copy_intro}", ""]
+        pitch_rev_empty: ["{pitch_artifact_revision}", ""]
+        pitch_sha_empty: ["{pitch_html_sha256}", ""]
+  - id: build_basic_fields_key
     kind: call
     call: values.set
     args:
       values:
-        crm_state: "researched"
+        basic_fields_key: "{recip_empty}:{subj_empty}"
+        pitch_fields_key: "{pitch_intro_empty}:{pitch_rev_empty}:{pitch_sha_empty}"
+  - id: guard_basic_lead_fields
+    kind: choose
+    value: basic_fields_key
+    cases:
+      "false:false": []
+    default:
+      - id: end_missing_basic_fields
+        kind: end
+        state: skipped_incomplete_lead
+  - id: prepare_outreach_mode_and_hash
+    kind: choose
+    value: pitch_artifact_id
+    cases:
+      "":
+        - id: guard_require_pitch_artifact
+          kind: choose
+          value: require_pitch_artifact
+          cases:
+            "true":
+              - id: end_missing_pitch_artifact
+                kind: end
+                state: skipped_missing_pitch_artifact
+          default:
+            - id: guard_plain_sales_copy
+              kind: choose
+              value: sales_copy
+              cases:
+                "":
+                  - id: end_missing_copy
+                    kind: end
+                    state: skipped_incomplete_lead
+              default:
+                - id: compute_plain_copy_hash
+                  kind: call
+                  call: values.set
+                  args:
+                    values:
+                      sales_approval_link: "{growth_artifact_url}"
+                      sales_approval_body: "{sales_copy}"
+                      final_sales_copy: "{sales_copy}"
+                    hashes:
+                      sales_copy_hash: "{outreach_from_email}|{outreach_from_name}|{sales_recipient}|{sales_subject}|{sales_copy}"
+    default:
+      - id: guard_pitch_fields
+        kind: choose
+        value: pitch_fields_key
+        cases:
+          "false:false:false":
+            - id: compute_pitch_copy_hash
+              kind: call
+              call: values.set
+              args:
+                values:
+                  sales_approval_link: "{pitch_preview_url}"
+                  sales_approval_body: |
+                    {sales_copy_intro}
+
+                    <live public_read share URL minted on approval>
+
+                    {sales_copy_close}
+                hashes:
+                  sales_copy_hash: "{outreach_from_email}|{outreach_from_name}|{sales_recipient}|{sales_subject}|{sales_copy_intro}|{sales_copy_close}|{pitch_artifact_id}|{pitch_artifact_revision}|{pitch_html_sha256}"
+        default:
+          - id: end_missing_pitch_fields
+            kind: end
+            state: skipped_incomplete_lead
   - id: check_pre_lead_suppression
     kind: choose
     value: lead_pre_suppressed
@@ -178,216 +290,202 @@ steps:
         - id: end_pre_lead_suppressed
           kind: end
           state: suppressed
-    default:
-      - id: check_pre_lead_consent
-        kind: choose
-        value: lead_pre_consent
-        cases:
-          "false":
-            - id: end_pre_lead_no_consent
-              kind: end
-              state: no_consent
-        default:
-          - id: check_pre_lead_cooldown
-            kind: choose
-            value: lead_pre_cooldown
-            cases:
-              "true":
-                - id: end_pre_lead_cooldown
-                  kind: end
-                  state: cooldown_active
-            default:
-              - id: check_pre_lead_state
-                kind: choose
-                value: lead_pre_state
-                cases:
-                  "suppressed":
-                    - id: end_pre_state_suppressed
-                      kind: end
-                      state: suppressed
-                  "opted_out":
-                    - id: end_pre_state_opted_out
-                      kind: end
-                      state: suppressed
-                  "unsubscribed":
-                    - id: end_pre_state_unsubscribed
-                      kind: end
-                      state: suppressed
-                  "dispatching":
-                    - id: end_pre_state_dispatching
-                      kind: end
-                      state: cooldown_active
-                  "dispatch_ambiguous":
-                    - id: end_pre_state_dispatch_ambiguous
-                      kind: end
-                      state: dispatch_ambiguous
-                  "contacted":
-                    - id: end_pre_state_contacted
-                      kind: end
-                      state: cooldown_active
-                  "replied":
-                    - id: end_pre_state_replied
-                      kind: end
-                      state: cooldown_active
-                  "paid":
-                    - id: end_pre_state_paid
-                      kind: end
-                      state: cooldown_active
-                  "lost":
-                    - id: end_pre_state_lost
-                      kind: end
-                      state: cooldown_active
-                default:
-                  - id: pre_lead_record_clear
-                    kind: call
-                    call: values.set
-                    args:
-                      values:
-                        pre_lead_record_checked: "true"
-  - id: check_suppression
+    default: []
+  - id: check_pre_lead_consent
     kind: choose
-    value: sales_suppressed
+    value: lead_pre_consent
     cases:
-      "true":
-        - id: end_suppressed
+      "false":
+        - id: end_pre_lead_no_consent
           kind: end
-          state: suppressed
-    default:
-      - id: suppression_clear
-        kind: call
-        call: values.set
-        args:
-          values:
-            suppression_checked: "true"
-  - id: check_consent
+          state: no_consent
+    default: []
+  - id: check_pre_lead_cooldown
     kind: choose
-    value: sales_consent
+    value: lead_pre_cooldown
     cases:
       "true":
-        - id: consent_verified
-          kind: call
-          call: values.set
-          args:
-            values:
-              consent_checked: "true"
-    default:
-      - id: end_no_consent
-        kind: end
-        state: no_consent
-  - id: check_cooldown
-    kind: choose
-    value: sales_cooldown_active
-    cases:
-      "true":
-        - id: end_cooldown_active
+        - id: end_pre_lead_cooldown
           kind: end
           state: cooldown_active
-    default:
-      - id: cooldown_clear
-        kind: call
-        call: values.set
-        args:
-          values:
-            cooldown_checked: "true"
-  - id: check_qualification
+    default: []
+  - id: check_pre_lead_state
     kind: choose
-    value: sales_qualified
+    value: lead_pre_state
     cases:
-      "true":
-        - id: mark_crm_qualified
+      "suppressed":
+        - id: end_pre_state_suppressed
+          kind: end
+          state: suppressed
+      "opted_out":
+        - id: end_pre_state_opted_out
+          kind: end
+          state: suppressed
+      "unsubscribed":
+        - id: end_pre_state_unsubscribed
+          kind: end
+          state: suppressed
+      "dispatching":
+        - id: end_pre_state_dispatching
+          kind: end
+          state: cooldown_active
+      "dispatch_ambiguous":
+        - id: end_pre_state_dispatch_ambiguous
+          kind: end
+          state: dispatch_ambiguous
+      "contacted":
+        - id: compute_followup_gate_key
           kind: call
           call: values.set
           args:
             values:
-              crm_state: "qualified"
-    default:
-      - id: end_disqualified
-        kind: end
-        state: disqualified_below_70
-  - id: build_crm_drafted_payload
+              followup_gate_key: "{allow_followup}:{lead_pre_followup_count}"
+        - id: check_allow_followup_cap
+          kind: choose
+          value: followup_gate_key
+          cases:
+            "true:": []
+            "true:0": []
+            "true:1": []
+            "false:":
+              - id: end_pre_state_contacted_empty
+                kind: end
+                state: cooldown_active
+            "false:0":
+              - id: end_pre_state_contacted_0
+                kind: end
+                state: cooldown_active
+            "false:1":
+              - id: end_pre_state_contacted_1
+                kind: end
+                state: cooldown_active
+            "false:2":
+              - id: end_pre_state_contacted_2
+                kind: end
+                state: cooldown_active
+          default:
+            - id: end_followup_cap_reached
+              kind: end
+              state: followup_cap_reached
+      "replied":
+        - id: end_pre_state_replied
+          kind: end
+          state: cooldown_active
+      "demo_booked":
+        - id: end_pre_state_demo_booked
+          kind: end
+          state: cooldown_active
+      "trial_active":
+        - id: end_pre_state_trial_active
+          kind: end
+          state: cooldown_active
+      "paid":
+        - id: end_pre_state_paid
+          kind: end
+          state: cooldown_active
+      "lost":
+        - id: end_pre_state_lost
+          kind: end
+          state: cooldown_active
+    default: []
+  - id: check_input_guards
     kind: call
     call: values.set
     args:
       values:
-        crm_state: "outreach_drafted"
-        crm_drafted_payload_json:
-          schema: growth.crm/v1
-          leadId: "{sales_target_id}"
-          recipient: "{sales_recipient}"
-          state: outreach_drafted
-          score: "{sales_score}"
-          copyHash: "{sales_copy_hash}"
-          subject: "{sales_subject}"
-          suppressed: false
-          consent: true
-          cooldownActive: false
-          weekDate: "{week_date}"
-  - id: upsert_crm_drafted
+        input_guard_quad: "{sales_suppressed}:{sales_consent}:{sales_cooldown_active}:{sales_qualified}"
+  - id: guard_input_policy
     kind: choose
-    value: crm_existing
+    value: input_guard_quad
     cases:
-      "":
-        - id: insert_crm_drafted
-          kind: call
-          call: storage.databases_query
-          retries: 0
-          args:
-            id: "{growth_db_id}"
-            name: "{growth_db_name}"
-            kind: insert
-            key: 100
-            payload: "{crm_drafted_payload_json}"
+      "false:true:false:true": []
+      "true:true:false:true":
+        - id: end_suppressed_1
+          kind: end
+          state: suppressed
+      "true:false:false:true":
+        - id: end_suppressed_2
+          kind: end
+          state: suppressed
+      "true:true:true:true":
+        - id: end_suppressed_3
+          kind: end
+          state: suppressed
+      "true:false:true:true":
+        - id: end_suppressed_4
+          kind: end
+          state: suppressed
+      "true:true:false:false":
+        - id: end_suppressed_5
+          kind: end
+          state: suppressed
+      "true:false:false:false":
+        - id: end_suppressed_6
+          kind: end
+          state: suppressed
+      "false:false:false:true":
+        - id: end_no_consent_1
+          kind: end
+          state: no_consent
+      "false:false:true:true":
+        - id: end_no_consent_2
+          kind: end
+          state: no_consent
+      "false:false:false:false":
+        - id: end_no_consent_3
+          kind: end
+          state: no_consent
+      "false:true:true:true":
+        - id: end_cooldown_1
+          kind: end
+          state: cooldown_active
+      "false:true:true:false":
+        - id: end_cooldown_2
+          kind: end
+          state: cooldown_active
     default:
-      - id: update_crm_drafted
-        kind: call
-        call: storage.databases_query
-        retries: 0
-        args:
-          id: "{growth_db_id}"
-          name: "{growth_db_name}"
-          kind: update
-          key: 100
-          payload: "{crm_drafted_payload_json}"
-  - id: persist_lead_drafted
+      - id: end_disqualified
+        kind: end
+        state: disqualified_below_70
+  - id: map_crm_drafted_upsert
     kind: call
-    call: artifacts.db_op
-    retries: 0
+    call: values.set
     args:
-      artifactId: "{growth_artifact_id}"
-      op: set
-      path: "crm/leads/{sales_target_id}"
-      data:
-        leadId: "{sales_target_id}"
-        recipient: "{sales_recipient}"
-        state: "outreach_drafted"
-        score: "{sales_score}"
-        copyHash: "{sales_copy_hash}"
-        subject: "{sales_subject}"
-        suppressed: false
-        consent: true
-        cooldownActive: false
-        weekDate: "{week_date}"
-  - id: mirror_crm_latest_drafted
-    kind: call
-    call: artifacts.db_op
-    retries: 0
-    onError: continue
-    args:
-      artifactId: "{growth_artifact_id}"
-      op: set
-      path: "crm/latest"
-      data:
-        schema: growth.crm/v1
-        leadId: "{sales_target_id}"
-        recipient: "{sales_recipient}"
-        state: "outreach_drafted"
-        score: "{sales_score}"
-        copyHash: "{sales_copy_hash}"
-        subject: "{sales_subject}"
-        suppressed: false
-        consent: true
-        cooldownActive: false
-        weekDate: "{week_date}"
+      values:
+        crm_patch_mode: "stage3"
+        crm_lead_id: "{sales_target_id}"
+        crm_recipient: "{sales_recipient}"
+        crm_state: "outreach_drafted"
+        crm_score: "{sales_score}"
+        crm_copy_hash: "{sales_copy_hash}"
+        crm_subject: "{sales_subject}"
+        crm_message_id: ""
+        crm_suppressed: "false"
+        crm_consent: "true"
+        crm_cooldown_active: "false"
+        crm_week_date: "{week_date}"
+        crm_source: "{lead_pre_source}"
+        crm_icp_lane: "{lead_pre_icp_lane}"
+        crm_company: "{lead_pre_company}"
+        crm_domain: "{lead_pre_domain}"
+        crm_contact_name: "{lead_pre_contact_name}"
+        crm_contact_provenance: "{lead_pre_contact_provenance}"
+        crm_followup_count: "{lead_pre_followup_count}"
+        crm_next_action_at: ""
+        crm_initial_sent_at: "{lead_pre_initial_sent_at}"
+        crm_last_sent_at: ""
+        crm_pitch_artifact_id: "{pitch_artifact_id}"
+        crm_pitch_artifact_revision: "{pitch_artifact_revision}"
+        crm_pitch_html_sha256: "{pitch_html_sha256}"
+        crm_pitch_preview_url: "{pitch_preview_url}"
+        crm_pitch_share_url: ""
+        crm_pitch_share_token: ""
+        crm_sales_copy_intro: "{sales_copy_intro}"
+        crm_sales_copy_close: "{sales_copy_close}"
+  - id: persist_crm_drafted
+    kind: flow
+    name: upsert_crm_lead
+    workspace: growth
   - id: approve_sales_outreach
     kind: wait
     signal: approve_sales_outreach
@@ -396,13 +494,14 @@ steps:
     what: "Approve outreach to {sales_recipient} (copy hash {sales_copy_hash})"
     cause: |
       Lead {sales_target_id} qualified (score {sales_score} >= 70). Suppression=false, consent=true, cooldown=clear.
+      PitchArtifact: {pitch_artifact_id} rev {pitch_artifact_revision} sha256={pitch_html_sha256}
       From: {outreach_from_name} <{outreach_from_email}>
       To: {sales_recipient}
       Subject: {sales_subject}
       CopyHash: {sales_copy_hash}
-      Body: {sales_copy}
+      Body: {sales_approval_body}
     action: "Approve to send this exact outreach copy to {sales_recipient}"
-    link: "{growth_artifact_url}"
+    link: "{sales_approval_link}"
   - id: read_lead_record_post_wait
     kind: call
     call: artifacts.db_op
@@ -418,6 +517,9 @@ steps:
       lead_post_cooldown: result.record.data.cooldownActive
       lead_post_copy_hash: result.record.data.copyHash
       lead_post_recipient: result.record.data.recipient
+      lead_post_pitch_id: result.record.data.pitchArtifactId
+      lead_post_pitch_rev: result.record.data.pitchArtifactRevision
+      lead_post_pitch_sha: result.record.data.pitchHtmlSha256
   - id: compare_post_wait_copy_binding
     kind: call
     call: values.set
@@ -426,6 +528,12 @@ steps:
         lead_post_hash_matches: ["{lead_post_copy_hash}", "{sales_copy_hash}"]
         lead_post_recipient_matches:
           ["{lead_post_recipient}", "{sales_recipient}"]
+        lead_post_pitch_id_matches:
+          ["{lead_post_pitch_id}", "{pitch_artifact_id}"]
+        lead_post_pitch_rev_matches:
+          ["{lead_post_pitch_rev}", "{pitch_artifact_revision}"]
+        lead_post_pitch_sha_matches:
+          ["{lead_post_pitch_sha}", "{pitch_html_sha256}"]
   - id: check_post_wait_suppressed_flag
     kind: choose
     value: lead_post_suppressed
@@ -496,8 +604,6 @@ steps:
                                                 args:
                                                   values:
                                                     post_wait_checked: "true"
-                                                  hashes:
-                                                    sales_copy_hash: "{outreach_from_email}|{outreach_from_name}|{sales_recipient}|{sales_subject}|{sales_copy}"
                                           default:
                                             - id: end_post_wait_recipient_mismatch
                                               kind: end
@@ -522,74 +628,134 @@ steps:
           - id: end_post_wait_state_changed
             kind: end
             state: lead_state_changed_after_wait
-  - id: build_crm_dispatching_payload
+  - id: verify_and_mint_pitch_share_if_bound
+    kind: choose
+    value: pitch_artifact_id
+    cases:
+      "": []
+    default:
+      - id: check_post_wait_pitch_dossier_binding
+        kind: call
+        call: values.set
+        args:
+          values:
+            pitch_dossier_triple: "{lead_post_pitch_id_matches}:{lead_post_pitch_rev_matches}:{lead_post_pitch_sha_matches}"
+      - id: guard_post_wait_pitch_dossier_triple
+        kind: choose
+        value: pitch_dossier_triple
+        cases:
+          "true:true:true": []
+        default:
+          - id: end_pitch_dossier_tampered
+            kind: end
+            state: pitch_tampered_after_wait
+      - id: read_live_pitch_artifact_meta
+        kind: call
+        call: artifacts.get
+        retries: 1
+        args:
+          id: "{pitch_artifact_id}"
+        outputs:
+          live_pitch_visibility: artifact.visibility
+          live_pitch_revision: revision.revision
+      - id: read_live_pitch_artifact_file
+        kind: call
+        call: artifacts.read_file
+        retries: 1
+        args:
+          artifactId: "{pitch_artifact_id}"
+          path: "index.html"
+        outputs:
+          live_pitch_file_rev: revision
+          live_pitch_file_sha: sha256
+      - id: compare_live_pitch_integrity
+        kind: call
+        call: values.set
+        args:
+          equals:
+            live_pitch_vis_ok: ["{live_pitch_visibility}", "private"]
+            live_pitch_rev_ok:
+              ["{live_pitch_revision}", "{pitch_artifact_revision}"]
+            live_pitch_frev_ok:
+              ["{live_pitch_file_rev}", "{pitch_artifact_revision}"]
+            live_pitch_sha_ok: ["{live_pitch_file_sha}", "{pitch_html_sha256}"]
+      - id: build_live_pitch_integrity_key
+        kind: call
+        call: values.set
+        args:
+          values:
+            live_pitch_integrity_quad: "{live_pitch_vis_ok}:{live_pitch_rev_ok}:{live_pitch_frev_ok}:{live_pitch_sha_ok}"
+      - id: guard_live_pitch_integrity
+        kind: choose
+        value: live_pitch_integrity_quad
+        cases:
+          "true:true:true:true": []
+        default:
+          - id: end_live_pitch_tampered
+            kind: end
+            state: pitch_tampered_after_wait
+      - id: mint_immutable_pitch_snapshot_share
+        kind: call
+        call: artifacts.create_share
+        retries: 1
+        onError: continue
+        args:
+          artifactId: "{pitch_artifact_id}"
+          mode: "snapshot"
+          access: "public_read"
+          expiresInDays: 90
+        outputs:
+          pitch_share_url: url
+          pitch_share_token: token
+      - id: guard_pitch_share_minted
+        kind: choose
+        value: pitch_share_url
+        cases:
+          "":
+            - id: end_share_mint_failed
+              kind: end
+              state: share_mint_failed
+        default: []
+      - id: compose_final_pitch_email
+        kind: choose
+        value: sales_copy_close
+        cases:
+          "":
+            - id: compose_pitch_email_no_close
+              kind: call
+              call: values.set
+              args:
+                appendIfMissing:
+                  final_sales_copy:
+                    value: "{sales_copy_intro}"
+                    suffix: "{pitch_share_url}"
+                    separator: "\n\n"
+        default:
+          - id: compose_pitch_email_with_close
+            kind: call
+            call: values.set
+            args:
+              values:
+                final_sales_copy: |
+                  {sales_copy_intro}
+
+                  {pitch_share_url}
+
+                  {sales_copy_close}
+  - id: map_crm_dispatching_upsert
     kind: call
     call: values.set
     args:
       values:
+        crm_patch_mode: "stage3"
         crm_state: "dispatching"
-        crm_dispatching_payload_json:
-          schema: growth.crm/v1
-          leadId: "{sales_target_id}"
-          recipient: "{sales_recipient}"
-          state: dispatching
-          score: "{sales_score}"
-          copyHash: "{sales_copy_hash}"
-          subject: "{sales_subject}"
-          suppressed: false
-          consent: true
-          cooldownActive: false
-          weekDate: "{week_date}"
+        crm_pitch_share_url: "{pitch_share_url}"
+        crm_pitch_share_token: "{pitch_share_token}"
+        crm_next_action_at: ""
   - id: persist_crm_dispatching
-    kind: call
-    call: storage.databases_query
-    retries: 0
-    args:
-      id: "{growth_db_id}"
-      name: "{growth_db_name}"
-      kind: update
-      key: 100
-      payload: "{crm_dispatching_payload_json}"
-  - id: persist_lead_dispatching
-    kind: call
-    call: artifacts.db_op
-    retries: 0
-    args:
-      artifactId: "{growth_artifact_id}"
-      op: set
-      path: "crm/leads/{sales_target_id}"
-      data:
-        leadId: "{sales_target_id}"
-        recipient: "{sales_recipient}"
-        state: "dispatching"
-        score: "{sales_score}"
-        copyHash: "{sales_copy_hash}"
-        subject: "{sales_subject}"
-        suppressed: false
-        consent: true
-        cooldownActive: false
-        weekDate: "{week_date}"
-  - id: mirror_crm_latest_dispatching
-    kind: call
-    call: artifacts.db_op
-    retries: 0
-    onError: continue
-    args:
-      artifactId: "{growth_artifact_id}"
-      op: set
-      path: "crm/latest"
-      data:
-        schema: growth.crm/v1
-        leadId: "{sales_target_id}"
-        recipient: "{sales_recipient}"
-        state: "dispatching"
-        score: "{sales_score}"
-        copyHash: "{sales_copy_hash}"
-        subject: "{sales_subject}"
-        suppressed: false
-        consent: true
-        cooldownActive: false
-        weekDate: "{week_date}"
+    kind: flow
+    name: upsert_crm_lead
+    workspace: growth
   - id: send_outreach
     kind: call
     call: http.request
@@ -609,7 +775,7 @@ steps:
         fromName: "{outreach_from_name}"
         to: "{sales_recipient}"
         subject: "{sales_subject}"
-        text: "{sales_copy}"
+        text: "{final_sales_copy}"
       parseJson: true
       timeoutMs: 10000
     outputs:
@@ -650,149 +816,89 @@ steps:
     value: outreach_dispatch_confirmed
     cases:
       "true":
-        - id: build_crm_contacted_payload
+        - id: compute_next_followup_schedule
+          kind: choose
+          value: lead_pre_initial_sent_at
+          cases:
+            "":
+              - id: schedule_after_initial_touch
+                kind: call
+                call: values.set
+                args:
+                  values:
+                    next_followup_count: "0"
+                    next_initial_sent_at: "{today_utc}"
+                  offsetTime:
+                    next_action_at:
+                      offsetMinutes: 7200
+          default:
+            - id: schedule_after_followup_touch
+              kind: choose
+              value: lead_pre_followup_count
+              cases:
+                "0":
+                  - id: schedule_followup_1
+                    kind: call
+                    call: values.set
+                    args:
+                      values:
+                        next_followup_count: "1"
+                        next_initial_sent_at: "{lead_pre_initial_sent_at}"
+                      offsetTime:
+                        next_action_at:
+                          offsetMinutes: 10080
+                "1":
+                  - id: schedule_followup_2_ceiling
+                    kind: call
+                    call: values.set
+                    args:
+                      values:
+                        next_followup_count: "2"
+                        next_initial_sent_at: "{lead_pre_initial_sent_at}"
+                        next_action_at: ""
+              default:
+                - id: schedule_followup_fallback_stop
+                  kind: call
+                  call: values.set
+                  args:
+                    values:
+                      next_followup_count: "2"
+                      next_initial_sent_at: "{lead_pre_initial_sent_at}"
+                      next_action_at: ""
+        - id: map_crm_contacted_upsert
           kind: call
           call: values.set
           args:
             values:
+              crm_patch_mode: "stage3"
               crm_state: "contacted"
-              crm_contacted_payload_json:
-                schema: growth.crm/v1
-                leadId: "{sales_target_id}"
-                recipient: "{sales_recipient}"
-                state: contacted
-                score: "{sales_score}"
-                copyHash: "{sales_copy_hash}"
-                subject: "{sales_subject}"
-                messageId: "{outreach_message_id}"
-                suppressed: false
-                consent: true
-                cooldownActive: false
-                weekDate: "{week_date}"
+              crm_message_id: "{outreach_message_id}"
+              crm_followup_count: "{next_followup_count}"
+              crm_next_action_at: "{next_action_at}"
+              crm_initial_sent_at: "{next_initial_sent_at}"
+              crm_last_sent_at: "{today_utc}"
+              crm_pitch_share_url: "{pitch_share_url}"
+              crm_pitch_share_token: "{pitch_share_token}"
         - id: persist_crm_contacted
-          kind: call
-          call: storage.databases_query
-          retries: 0
-          args:
-            id: "{growth_db_id}"
-            name: "{growth_db_name}"
-            kind: update
-            key: 100
-            payload: "{crm_contacted_payload_json}"
-        - id: persist_lead_contacted
-          kind: call
-          call: artifacts.db_op
-          retries: 0
-          args:
-            artifactId: "{growth_artifact_id}"
-            op: set
-            path: "crm/leads/{sales_target_id}"
-            data:
-              leadId: "{sales_target_id}"
-              recipient: "{sales_recipient}"
-              state: "contacted"
-              score: "{sales_score}"
-              copyHash: "{sales_copy_hash}"
-              subject: "{sales_subject}"
-              messageId: "{outreach_message_id}"
-              suppressed: false
-              consent: true
-              cooldownActive: false
-              weekDate: "{week_date}"
-        - id: mirror_crm_latest_contacted
-          kind: call
-          call: artifacts.db_op
-          retries: 0
-          onError: continue
-          args:
-            artifactId: "{growth_artifact_id}"
-            op: set
-            path: "crm/latest"
-            data:
-              schema: growth.crm/v1
-              leadId: "{sales_target_id}"
-              recipient: "{sales_recipient}"
-              state: "contacted"
-              score: "{sales_score}"
-              copyHash: "{sales_copy_hash}"
-              subject: "{sales_subject}"
-              messageId: "{outreach_message_id}"
-              suppressed: false
-              consent: true
-              cooldownActive: false
-              weekDate: "{week_date}"
+          kind: flow
+          name: upsert_crm_lead
+          workspace: growth
     default:
-      - id: build_crm_dispatch_ambiguous_payload
+      - id: map_crm_dispatch_ambiguous_upsert
         kind: call
         call: values.set
         args:
           values:
+            crm_patch_mode: "stage3"
             crm_state: "dispatch_ambiguous"
-            crm_ambiguous_payload_json:
-              schema: growth.crm/v1
-              leadId: "{sales_target_id}"
-              recipient: "{sales_recipient}"
-              state: dispatch_ambiguous
-              score: "{sales_score}"
-              copyHash: "{sales_copy_hash}"
-              subject: "{sales_subject}"
-              messageId: "{outreach_message_id}"
-              suppressed: false
-              consent: true
-              cooldownActive: false
-              weekDate: "{week_date}"
+            crm_message_id: "{outreach_message_id}"
+            crm_next_action_at: ""
+            crm_pitch_share_url: "{pitch_share_url}"
+            crm_pitch_share_token: "{pitch_share_token}"
       - id: persist_crm_dispatch_ambiguous
-        kind: call
-        call: storage.databases_query
-        retries: 0
-        args:
-          id: "{growth_db_id}"
-          name: "{growth_db_name}"
-          kind: update
-          key: 100
-          payload: "{crm_ambiguous_payload_json}"
-      - id: persist_lead_dispatch_ambiguous
-        kind: call
-        call: artifacts.db_op
-        retries: 0
-        args:
-          artifactId: "{growth_artifact_id}"
-          op: set
-          path: "crm/leads/{sales_target_id}"
-          data:
-            leadId: "{sales_target_id}"
-            recipient: "{sales_recipient}"
-            state: "dispatch_ambiguous"
-            score: "{sales_score}"
-            copyHash: "{sales_copy_hash}"
-            subject: "{sales_subject}"
-            messageId: "{outreach_message_id}"
-            suppressed: false
-            consent: true
-            cooldownActive: false
-            weekDate: "{week_date}"
-      - id: mirror_crm_latest_dispatch_ambiguous
-        kind: call
-        call: artifacts.db_op
-        retries: 0
-        onError: continue
-        args:
-          artifactId: "{growth_artifact_id}"
-          op: set
-          path: "crm/latest"
-          data:
-            schema: growth.crm/v1
-            leadId: "{sales_target_id}"
-            recipient: "{sales_recipient}"
-            state: "dispatch_ambiguous"
-            score: "{sales_score}"
-            copyHash: "{sales_copy_hash}"
-            subject: "{sales_subject}"
-            messageId: "{outreach_message_id}"
-            suppressed: false
-            consent: true
-            cooldownActive: false
-            weekDate: "{week_date}"
+        kind: flow
+        name: upsert_crm_lead
+        workspace: growth
       - id: create_dispatch_ambiguous_alert
         kind: call
         call: inbox.create
@@ -803,8 +909,8 @@ steps:
           flowId: "{run}"
           replaceOpen: true
           what: "Reconcile ambiguous outreach dispatch for {sales_target_id}"
-          cause: "Cloudflare Email send_outreach did not return a confirmed message id (ok={outreach_http_ok}, id={outreach_message_id}) for copyHash={sales_copy_hash}. Lead frozen in dispatch_ambiguous to prevent duplicate email."
-          action: "Check org_email_sends delivery logs for Idempotency-Key outreach-{sales_target_id}-{sales_copy_hash} before manually updating lead state."
+          cause: "Cloudflare Email send_outreach did not return a confirmed message id (ok={outreach_http_ok}, id={outreach_message_id}) for copyHash={sales_copy_hash}, pitchArtifact={pitch_artifact_id}. Lead frozen in dispatch_ambiguous to prevent duplicate email."
+          action: "Check org_email_sends delivery logs for Idempotency-Key outreach-{sales_target_id}-{sales_copy_hash} before reconciling via update_lead_stage (RECONCILE_SENT, RECONCILE_FOLLOWUP_NOT_SENT, or RECONCILE_NOT_SENT)."
           link: "{growth_artifact_url}"
       - id: end_dispatch_ambiguous
         kind: end
