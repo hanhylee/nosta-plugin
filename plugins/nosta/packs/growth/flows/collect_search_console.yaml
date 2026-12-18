@@ -1,7 +1,7 @@
 name: collect_search_console
 version: 1
 workspace: growth
-description: Fault-isolated Google Search Console clicks, impressions, and page-level position collector ($0 VM starts).
+description: Fault-isolated Google Search Console 7d/28d clicks, impressions, top pages, top queries, and sitemaps collector ($0 VM starts).
 defaults:
   where: cloud
 values:
@@ -9,6 +9,7 @@ values:
   gsc_oauth_client_id: ""
   gsc_start_date: ""
   gsc_end_date: ""
+  gsc_28d_start_date: ""
 steps:
   - id: init_gsc_defaults
     kind: call
@@ -21,9 +22,22 @@ steps:
         gsc_status: "unavailable"
         gsc_summary: ""
         gsc_ref: ""
+        gsc_ctr: ""
+        gsc_position: ""
         gsc_top_page: ""
         gsc_top_page_position: ""
         gsc_top_page_impressions: ""
+        gsc_pages_json: "[]"
+        gsc_28d_clicks: ""
+        gsc_28d_impressions: ""
+        gsc_28d_position: ""
+        gsc_queries_json: "[]"
+        gsc_top_query: ""
+        gsc_top_query_impressions: ""
+        gsc_top_query_position: ""
+        gsc_sitemaps_json: "[]"
+        gsc_sitemap_submitted: ""
+        gsc_sitemap_indexed: ""
   - id: resolve_gsc_window_start
     kind: choose
     value: gsc_start_date
@@ -60,6 +74,24 @@ steps:
         args:
           values:
             gsc_end_date: "{gsc_end_date}"
+  - id: resolve_gsc_28d_start
+    kind: choose
+    value: gsc_28d_start_date
+    cases:
+      "":
+        - id: default_gsc_28d_start
+          kind: call
+          call: values.set
+          args:
+            values:
+              gsc_28d_start_date: "{date_28d_ago_utc}"
+    default:
+      - id: keep_gsc_28d_start
+        kind: call
+        call: values.set
+        args:
+          values:
+            gsc_28d_start_date: "{gsc_28d_start_date}"
   - id: check_gsc_site_configured
     kind: choose
     value: gsc_site_url
@@ -118,6 +150,8 @@ steps:
           gsc_response_type: body.responseAggregationType
           gsc_summary: body.rows.0.clicks
           gsc_ref: body.rows.0.impressions
+          gsc_ctr: body.rows.0.ctr
+          gsc_position: body.rows.0.position
       - id: fetch_search_console_pages
         kind: call
         call: http.request
@@ -138,9 +172,73 @@ steps:
           parseJson: true
           timeoutMs: 10000
         outputs:
+          gsc_pages_json: body.rows
           gsc_top_page: body.rows.0.keys.0
           gsc_top_page_position: body.rows.0.position
           gsc_top_page_impressions: body.rows.0.impressions
+      - id: fetch_search_console_28d
+        kind: call
+        call: http.request
+        retries: 1
+        onError: continue
+        secrets: [GSC_ACCESS_TOKEN]
+        args:
+          url: "https://searchconsole.googleapis.com/webmasters/v3/sites/{gsc_site_url}/searchAnalytics/query"
+          method: POST
+          auth:
+            secret: GSC_ACCESS_TOKEN
+            scheme: bearer
+          body:
+            startDate: "{gsc_28d_start_date}"
+            endDate: "{gsc_end_date}"
+          parseJson: true
+          timeoutMs: 10000
+        outputs:
+          gsc_28d_clicks: body.rows.0.clicks
+          gsc_28d_impressions: body.rows.0.impressions
+          gsc_28d_position: body.rows.0.position
+      - id: fetch_search_console_queries
+        kind: call
+        call: http.request
+        retries: 1
+        onError: continue
+        secrets: [GSC_ACCESS_TOKEN]
+        args:
+          url: "https://searchconsole.googleapis.com/webmasters/v3/sites/{gsc_site_url}/searchAnalytics/query"
+          method: POST
+          auth:
+            secret: GSC_ACCESS_TOKEN
+            scheme: bearer
+          body:
+            startDate: "{gsc_start_date}"
+            endDate: "{gsc_end_date}"
+            dimensions: [query]
+            rowLimit: 10
+          parseJson: true
+          timeoutMs: 10000
+        outputs:
+          gsc_queries_json: body.rows
+          gsc_top_query: body.rows.0.keys.0
+          gsc_top_query_impressions: body.rows.0.impressions
+          gsc_top_query_position: body.rows.0.position
+      - id: fetch_search_console_sitemaps
+        kind: call
+        call: http.request
+        retries: 1
+        onError: continue
+        secrets: [GSC_ACCESS_TOKEN]
+        args:
+          url: "https://searchconsole.googleapis.com/webmasters/v3/sites/{gsc_site_url}/sitemaps"
+          method: GET
+          auth:
+            secret: GSC_ACCESS_TOKEN
+            scheme: bearer
+          parseJson: true
+          timeoutMs: 10000
+        outputs:
+          gsc_sitemaps_json: body.sitemap
+          gsc_sitemap_submitted: body.sitemap.0.contents.0.submitted
+          gsc_sitemap_indexed: body.sitemap.0.contents.0.indexed
   - id: resolve_gsc_outcome
     kind: choose
     value: gsc_http_ok

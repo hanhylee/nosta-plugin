@@ -1,7 +1,7 @@
 name: draft_editorial
 version: 1
 workspace: growth
-description: Non-scheduled weekly blog and answer editorial subflow supporting new_draft, zero-downtime refresh_existing and verify_only modes with validation guards, 144h Inbox approval gate, revision-matched publish/update, and live HTML/Markdown/sitemap verification.
+description: Non-scheduled weekly editorial subflow running structured editorial/social drafting, independent fresh-VM draft review, deterministic validation, 144h Inbox approval gate, revision-matched publish/update, and live HTML/Markdown/sitemap verification.
 defaults:
   where: cloud
 guards:
@@ -16,15 +16,39 @@ values:
   nosta_app_origin: "https://app.nosta.dev"
   brand_name: "Your Brand"
   site_url: ""
+  docs_url: ""
   editorial_author: "Editorial Team"
   editorial_path_prefix: "/answers"
+  indexnow_key: ""
+  indexnow_host: ""
+  brand_social_handle: "@brand"
+  founder_social_handle: "@founder"
+  demo_artifact_url: ""
+  week_releases: ""
+  banned_copy_patterns: ""
+  pulse_snapshot: ""
+  brief_summary: ""
+  brief_executive_summary: ""
+  editorial_inventory: "[]"
   week_date: ""
   claim_confidence: "0"
   claim_gate_pass: "false"
+  guard_stage: ""
   editorial_validated: "false"
+  editorial_published: "false"
+  editorial_published_url: ""
   editorial_mode: "new_draft"
   editorial_existing_id: ""
   editorial_expected_revision: "1"
+  editorial_topic_brief: ""
+  editorial_thesis: ""
+  editorial_research_notes: ""
+  editorial_outline: ""
+  editorial_keep_out: ""
+  editorial_is_pricing_topic: "false"
+  draft_review_verdict: ""
+  draft_review_notes: ""
+  editorial_validation_errors: ""
   editorial_title: ""
   editorial_slug: ""
   editorial_summary: ""
@@ -44,6 +68,11 @@ values:
   editorial_cover_key_match: "false"
   effective_editorial_cover_key: ""
   editorial_cover_content_type: ""
+  social_brand_draft: ""
+  social_founder_draft: ""
+  social_brand_preview: ""
+  social_founder_preview: ""
+  social_validation_errors: ""
   recovery_site_url: ""
   recovery_path_prefix: ""
 steps:
@@ -124,6 +153,10 @@ steps:
               key: ["{recovery_key}", "{effective_editorial_cover_key}"]
               site_url: ["{site_url}", "{recovery_site_url}"]
               path_prefix: ["{editorial_path_prefix}", "{recovery_path_prefix}"]
+      skip:
+        - id: skip_editorial_omitted
+          kind: end
+          state: skipped_editorial_omitted
     default:
       - id: gate_editorial_claim_confidence
         kind: choose
@@ -134,6 +167,189 @@ steps:
           - id: skip_editorial_low_confidence
             kind: end
             state: skipped_low_confidence
+      - id: trim_editorial_topic_brief
+        kind: call
+        call: values.set
+        args:
+          trim:
+            editorial_topic_brief: "{editorial_topic_brief}"
+      - id: check_editorial_already_validated
+        kind: choose
+        value: editorial_validated
+        cases:
+          "true": []
+        default:
+          - id: check_has_editorial_topic_brief
+            kind: choose
+            value: editorial_topic_brief
+            cases:
+              "": []
+            default:
+              - id: read_editorial_inventory
+                kind: call
+                call: artifacts.list
+                retries: 1
+                args:
+                  typeKey: seo_article
+                  collection: blog_posts
+                  limit: 100
+                outputs:
+                  editorial_inventory: artifacts
+              - id: set_editorial_stage
+                kind: call
+                call: values.set
+                args:
+                  values:
+                    guard_stage: "editorial"
+                    draft_review_verdict: ""
+                    draft_review_notes: ""
+              - id: write_editorial_draft
+                kind: restricted_agent
+                runtime: vm
+                minutes: 10
+                skills: &editorial_write_skills
+                  - .nosta/skills/writing-editorials/SKILL.md
+                references: &editorial_write_refs
+                  - .nosta/brand/brand-foundation.md
+                  - .nosta/brand/voice-and-style.md
+                  - .nosta/brand/signal-analysis-lens.md
+                  - .nosta/brand/channel-playbooks.md
+                  - .nosta/brand/proof-cards.md
+                tools: [sandbox_exec, sandbox_read, sandbox_write]
+                hooks: &editorial_guard_hook
+                  - event: post
+                    isolation: values
+                    run: >-
+                      test "$NOSTA_HOOK_ISOLATION" = values &&
+                      /usr/local/bin/bun --no-env-file --config=/dev/null --no-install
+                      "$NOSTA_TOOLS_DIR/growth-brief-guard.ts"
+                prompt: |
+                  Follow the injected writing-editorials skill end to end in one structured pass:
+                  1) define ONE sharp practitioner topic question (<= 160 chars ending in ?) and kebab-case
+                  editorial_slug (<= 100 chars, deduplicated against editorial_inventory for new_draft),
+                  2) do topic-only research grounded in live repo docs and build an explicit editorial_keep_out
+                  exclusion list (banning pricing, exact metered unit costs, and unrelated caps unless the topic
+                  itself is explicitly about pricing/cost comparison),
+                  3) formulate an opinionated editorial_thesis and logical H2 editorial_outline,
+                  4) draft the full article and aligned social pair strictly honoring editorial_keep_out.
+                  Read $NOSTA_VALUES_IN_FILE (editorial_topic_brief, brief_summary, brief_executive_summary,
+                  pulse_snapshot, editorial_inventory, editorial_mode, editorial_existing_id,
+                  editorial_expected_revision, editorial_slug, week_releases, banned_copy_patterns,
+                  brand_name, site_url, docs_url, brand_social_handle, founder_social_handle,
+                  demo_artifact_url).
+                  Link ONLY to verified site_url/docs_url routes and ONLY to editorial_inventory items whose
+                  status is "published" (never in_review or self-links).
+                  Also write social_brand_draft (<= 120 chars, ONE simple clean line for {brand_social_handle}
+                  introducing the guide with no URL and no commentary) and social_founder_draft (<= 240 chars,
+                  the actual Quote-Tweet commentary in {founder_social_handle}'s voice, no URL) grounded in the
+                  finished article.
+                  Optionally emit editorial_cover_motif (bridge, review, fork, court, steps, tower, branches,
+                  arcade, missing, columns, path).
+                  Write a flat JSON object of strings to $NOSTA_VALUES_FILE with keys:
+                  editorial_mode, editorial_existing_id, editorial_expected_revision, editorial_title,
+                  editorial_slug, editorial_thesis, editorial_outline, editorial_keep_out, editorial_summary,
+                  editorial_body, editorial_before, editorial_after, editorial_rule, editorial_cover_motif,
+                  social_brand_draft, social_founder_draft, demo_artifact_url.
+              - id: set_draft_review_stage
+                kind: call
+                call: values.set
+                args:
+                  values:
+                    guard_stage: "draft_review"
+              - id: review_editorial_draft
+                kind: restricted_agent
+                runtime: vm
+                minutes: 6
+                skills: &editorial_review_skills
+                  - .nosta/skills/reviewing-editorials/SKILL.md
+                references: &editorial_review_refs
+                  - .nosta/brand/voice-and-style.md
+                  - .nosta/brand/channel-playbooks.md
+                  - .nosta/brand/proof-cards.md
+                tools: [sandbox_exec, sandbox_read, sandbox_write]
+                hooks: *editorial_guard_hook
+                prompt: |
+                  Follow the injected reviewing-editorials skill (Independent Draft & Social Review).
+                  Read $NOSTA_VALUES_IN_FILE (editorial_thesis, editorial_outline, editorial_keep_out,
+                  editorial_is_pricing_topic, editorial_title, editorial_slug, editorial_summary, editorial_body,
+                  editorial_before, editorial_after, editorial_rule, social_brand_draft, social_founder_draft,
+                  editorial_validated, editorial_validation_errors, editorial_inventory).
+                  Audit cold and neutrally against live repo docs for storytelling clarity, ruthless omission of
+                  irrelevant pricing/unit costs or spec-dumping, published-only internal links, anti-slop voice,
+                  and social pair quality.
+                  Write a flat JSON object of strings to $NOSTA_VALUES_FILE with ONLY keys:
+                  draft_review_verdict ("approved" or "changes_requested"), draft_review_notes.
+              - id: handle_draft_review
+                kind: choose
+                value: draft_review_verdict
+                cases:
+                  "approved": []
+                default:
+                  - id: set_editorial_revise_stage
+                    kind: call
+                    call: values.set
+                    args:
+                      values:
+                        guard_stage: "editorial"
+                  - id: revise_editorial_draft
+                    kind: restricted_agent
+                    runtime: vm
+                    minutes: 10
+                    skills: *editorial_write_skills
+                    references: *editorial_write_refs
+                    tools: [sandbox_exec, sandbox_read, sandbox_write]
+                    hooks: *editorial_guard_hook
+                    prompt: |
+                      Follow the injected writing-editorials skill (Revision pass).
+                      Read $NOSTA_VALUES_IN_FILE including draft_review_notes and editorial_validation_errors.
+                      Apply every requested cut, live-docs grounding fix, link fix, storytelling improvement,
+                      and social copy cleanup while honoring editorial_keep_out and preserving the refresh
+                      target when editorial_mode is refresh_existing.
+                      Write a flat JSON object of strings to $NOSTA_VALUES_FILE with keys:
+                      editorial_mode, editorial_existing_id, editorial_expected_revision, editorial_title,
+                      editorial_slug, editorial_thesis, editorial_outline, editorial_keep_out,
+                      editorial_summary, editorial_body, editorial_before, editorial_after, editorial_rule,
+                      editorial_cover_motif, social_brand_draft, social_founder_draft, demo_artifact_url.
+                  - id: set_draft_rereview_stage
+                    kind: call
+                    call: values.set
+                    args:
+                      values:
+                        guard_stage: "draft_review"
+                  - id: re_review_editorial_draft
+                    kind: restricted_agent
+                    runtime: vm
+                    minutes: 6
+                    skills: *editorial_review_skills
+                    references: *editorial_review_refs
+                    tools: [sandbox_exec, sandbox_read, sandbox_write]
+                    hooks: *editorial_guard_hook
+                    prompt: |
+                      Follow the injected reviewing-editorials skill (Fresh Re-Review).
+                      Read $NOSTA_VALUES_IN_FILE and verify the revised editorial + social pair cleanly resolve
+                      all review notes with editorial_validated == "true", zero irrelevant pricing/specs,
+                      accurate live-docs grounding, and published-only links.
+                      Write a flat JSON object of strings to $NOSTA_VALUES_FILE with ONLY keys:
+                      draft_review_verdict ("approved" or "changes_requested"), draft_review_notes.
+                  - id: gate_draft_rereview
+                    kind: choose
+                    value: draft_review_verdict
+                    cases:
+                      "approved": []
+                    default:
+                      - id: clear_social_on_draft_reject
+                        kind: call
+                        call: values.set
+                        args:
+                          values:
+                            editorial_validated: "false"
+                            social_brand_draft: ""
+                            social_founder_draft: ""
+                            social_brand_preview: ""
+                            social_founder_preview: ""
+                      - id: skip_draft_rejected
+                        kind: end
+                        state: skipped_draft_rejected
       - id: check_editorial_validated_flag
         kind: choose
         value: editorial_validated
@@ -573,6 +789,8 @@ steps:
           args:
             values:
               editorial_http_verified: "skipped"
+              editorial_published: "true"
+              editorial_published_url: ""
     default:
       - id: verify_editorial_publication
         kind: call
@@ -628,6 +846,46 @@ steps:
           method: GET
           expectStatus: [200]
           timeoutMs: 10000
+      - id: mark_editorial_published_outputs
+        kind: call
+        call: values.set
+        args:
+          values:
+            editorial_published: "true"
+            editorial_published_url: "{site_url}{editorial_path_prefix}/{editorial_slug}"
+      - id: maybe_ping_indexnow
+        kind: choose
+        value: indexnow_key
+        cases:
+          "": []
+        default:
+          - id: maybe_ping_indexnow_host
+            kind: choose
+            value: indexnow_host
+            cases:
+              "": []
+            default:
+              - id: ping_indexnow
+                kind: call
+                call: http.request
+                retries: 1
+                onError: continue
+                args:
+                  url: "https://api.indexnow.org/indexnow"
+                  method: POST
+                  headers:
+                    Content-Type: "application/json; charset=utf-8"
+                  body:
+                    host: "{indexnow_host}"
+                    key: "{indexnow_key}"
+                    keyLocation: "{site_url}/{indexnow_key}.txt"
+                    urlList:
+                      - "{site_url}{editorial_path_prefix}/{editorial_slug}"
+                      - "{site_url}{editorial_path_prefix}"
+                      - "{site_url}/blog"
+                  expectStatus: [200, 202]
+                  parseJson: false
+                  timeoutMs: 10000
   - id: record_editorial_recovery_published
     kind: call
     call: artifacts.db_op

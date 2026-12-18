@@ -1,7 +1,7 @@
 name: run_weekly_growth_engine
 version: 1
 workspace: growth
-description: Weekly Tuesday 12:00 UTC growth engine running 1 consolidated VM brief followed by 4 parallel candidate and execution subflows.
+description: Weekly Tuesday 12:00 UTC growth engine running 1 weekly brief VM followed by 3 parallel tracks (independently reviewed draft_editorial -> distribute_marketing, plus run_sales_pipeline and run_aeo_audit).
 defaults:
   where: cloud
 schedule:
@@ -19,6 +19,8 @@ values:
   docs_url: ""
   editorial_author: "Editorial Team"
   editorial_path_prefix: "/answers"
+  indexnow_key: ""
+  indexnow_host: ""
   brand_social_handle: "@brand"
   founder_social_handle: "@founder"
   demo_artifact_url: ""
@@ -58,16 +60,22 @@ steps:
   - id: execute_weekly_tracks
     kind: parallel
     steps:
-      - id: run_draft_editorial
-        kind: flow
-        name: draft_editorial
-        workspace: growth
-        onBlocked: continue
-      - id: run_distribute_marketing
-        kind: flow
-        name: distribute_marketing
-        workspace: growth
-        onBlocked: continue
+      - id: run_editorial_and_social
+        kind: choose
+        value: claim_gate_pass
+        cases:
+          "true":
+            - id: run_draft_editorial
+              kind: flow
+              name: draft_editorial
+              workspace: growth
+              onBlocked: continue
+            - id: run_distribute_marketing
+              kind: flow
+              name: distribute_marketing
+              workspace: growth
+              onBlocked: continue
+        default: []
       - id: run_sales_pipeline_track
         kind: flow
         name: run_sales_pipeline

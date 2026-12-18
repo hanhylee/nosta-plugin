@@ -1,0 +1,633 @@
+name: build_pitch_artifact
+version: 1
+workspace: growth
+description: Stage 2 per-lead bespoke pitch artifact pipeline (load Stage 1 dossier -> writer VM + pitch-artifact-guard.ts -> independent fresh-VM critic with 1 bounded revision pass -> private draft app artifact create/update + SHA-256 verification -> upsert_crm_lead).
+defaults:
+  where: cloud
+values:
+  growth_db_id: ""
+  growth_db_name: "growth"
+  growth_artifact_id: "art_growth_os"
+  growth_artifact_url: "https://app.nosta.dev/artifacts/item/art_growth_os"
+  sales_target_id: ""
+  sales_prospect_company: ""
+  sales_prospect_domain: ""
+  sales_prospect_url: ""
+  sales_icp_lane: ""
+  sales_target_persona: ""
+  sales_pain_evidence: ""
+  sales_public_facts: "[]"
+  sales_recipient: ""
+  sales_score: "0"
+  sales_qualified: "false"
+  pitch_booking_url: "https://calendar.app.google/XuVfTHEfKAcWwNHL6"
+  pitch_existing_artifact_id: ""
+  pitch_expected_revision: ""
+  week_date: ""
+steps:
+  - id: guard_pitch_target_id
+    kind: choose
+    value: sales_target_id
+    cases:
+      "":
+        - id: end_pitch_missing_target
+          kind: end
+          state: skipped_missing_lead_id
+    default: []
+  - id: resolve_pitch_week_date
+    kind: choose
+    value: week_date
+    cases:
+      "":
+        - id: default_pitch_week_date
+          kind: call
+          call: values.set
+          args:
+            values:
+              week_date: "{today_utc}"
+    default: []
+  - id: init_pitch_defaults
+    kind: call
+    call: values.set
+    args:
+      values:
+        guard_stage: "pitch_draft"
+        loaded_state: ""
+        loaded_suppressed: "false"
+        loaded_consent: "false"
+        loaded_cooldown_active: "false"
+        loaded_source: "exa"
+        loaded_contact_provenance: "unresolved"
+        loaded_followup_count: "0"
+        loaded_next_action_at: ""
+        loaded_copy_hash: ""
+        loaded_message_id: ""
+        loaded_company: ""
+        loaded_domain: ""
+        loaded_url: ""
+        loaded_icp_lane: ""
+        loaded_contact_name: ""
+        loaded_contact_role: ""
+        loaded_pain_evidence: ""
+        loaded_public_facts: ""
+        loaded_recipient: ""
+        loaded_score: ""
+        loaded_pitch_artifact_id: ""
+        loaded_pitch_artifact_revision: ""
+        pitch_title: ""
+        pitch_summary: ""
+        pitch_html: ""
+        pitch_html_sha256: ""
+        pitch_byte_size: "0"
+        pitch_validated: "false"
+        pitch_validation_errors: ""
+        pitch_review_verdict: ""
+        pitch_review_notes: ""
+        sales_subject: ""
+        sales_copy_intro: ""
+        sales_copy_close: ""
+        pitch_artifact_id: ""
+        pitch_artifact_revision: ""
+        pitch_artifact_visibility: ""
+        pitch_artifact_url: ""
+        pitch_design_warnings: ""
+        pitch_preview_url: ""
+        stored_file_sha256: ""
+  - id: load_lead_dossier_for_pitch
+    kind: call
+    call: artifacts.db_op
+    retries: 1
+    onError: continue
+    args:
+      artifactId: "{growth_artifact_id}"
+      op: get
+      path: "crm/leads/{sales_target_id}"
+    outputs:
+      loaded_state: result.record.data.state
+      loaded_suppressed: result.record.data.suppressed
+      loaded_consent: result.record.data.consent
+      loaded_cooldown_active: result.record.data.cooldownActive
+      loaded_source: result.record.data.source
+      loaded_contact_provenance: result.record.data.contactProvenance
+      loaded_followup_count: result.record.data.followupCount
+      loaded_next_action_at: result.record.data.nextActionAt
+      loaded_copy_hash: result.record.data.copyHash
+      loaded_message_id: result.record.data.messageId
+      loaded_company: result.record.data.company
+      loaded_domain: result.record.data.domain
+      loaded_url: result.record.data.url
+      loaded_icp_lane: result.record.data.icpLane
+      loaded_contact_name: result.record.data.contactName
+      loaded_contact_role: result.record.data.contactRole
+      loaded_pain_evidence: result.record.data.painEvidence
+      loaded_public_facts: result.record.data.publicFacts
+      loaded_recipient: result.record.data.recipient
+      loaded_score: result.record.data.score
+      loaded_pitch_artifact_id: result.record.data.pitchArtifactId
+      loaded_pitch_artifact_revision: result.record.data.pitchArtifactRevision
+  - id: hydrate_company_from_dossier
+    kind: choose
+    value: sales_prospect_company
+    cases:
+      "":
+        - id: set_company_from_dossier
+          kind: call
+          call: values.set
+          args:
+            values:
+              sales_prospect_company: "{loaded_company}"
+    default: []
+  - id: hydrate_domain_from_dossier
+    kind: choose
+    value: sales_prospect_domain
+    cases:
+      "":
+        - id: set_domain_from_dossier
+          kind: call
+          call: values.set
+          args:
+            values:
+              sales_prospect_domain: "{loaded_domain}"
+    default: []
+  - id: hydrate_url_from_dossier
+    kind: choose
+    value: sales_prospect_url
+    cases:
+      "":
+        - id: set_url_from_dossier
+          kind: call
+          call: values.set
+          args:
+            values:
+              sales_prospect_url: "{loaded_url}"
+    default: []
+  - id: hydrate_lane_from_dossier
+    kind: choose
+    value: sales_icp_lane
+    cases:
+      "":
+        - id: set_lane_from_dossier
+          kind: call
+          call: values.set
+          args:
+            values:
+              sales_icp_lane: "{loaded_icp_lane}"
+    default: []
+  - id: hydrate_persona_from_dossier
+    kind: choose
+    value: sales_target_persona
+    cases:
+      "":
+        - id: set_persona_from_dossier
+          kind: call
+          call: values.set
+          args:
+            values:
+              sales_target_persona: "{loaded_contact_role}"
+    default: []
+  - id: hydrate_pain_from_dossier
+    kind: choose
+    value: sales_pain_evidence
+    cases:
+      "":
+        - id: set_pain_from_dossier
+          kind: call
+          call: values.set
+          args:
+            values:
+              sales_pain_evidence: "{loaded_pain_evidence}"
+    default: []
+  - id: hydrate_facts_from_dossier
+    kind: choose
+    value: sales_public_facts
+    cases:
+      "[]":
+        - id: check_loaded_facts
+          kind: choose
+          value: loaded_public_facts
+          cases:
+            "": []
+          default:
+            - id: set_facts_from_dossier
+              kind: call
+              call: values.set
+              args:
+                values:
+                  sales_public_facts: "{loaded_public_facts}"
+    default: []
+  - id: hydrate_recipient_from_dossier
+    kind: choose
+    value: sales_recipient
+    cases:
+      "":
+        - id: set_recipient_from_dossier
+          kind: call
+          call: values.set
+          args:
+            values:
+              sales_recipient: "{loaded_recipient}"
+    default: []
+  - id: hydrate_score_from_dossier
+    kind: choose
+    value: sales_score
+    cases:
+      "0":
+        - id: check_loaded_score
+          kind: choose
+          value: loaded_score
+          cases:
+            "": []
+          default:
+            - id: set_score_from_dossier
+              kind: call
+              call: values.set
+              args:
+                values:
+                  sales_score: "{loaded_score}"
+    default: []
+  - id: hydrate_existing_pitch_id
+    kind: choose
+    value: pitch_existing_artifact_id
+    cases:
+      "":
+        - id: set_existing_pitch_id
+          kind: call
+          call: values.set
+          args:
+            values:
+              pitch_existing_artifact_id: "{loaded_pitch_artifact_id}"
+              pitch_expected_revision: "{loaded_pitch_artifact_revision}"
+    default: []
+  - id: check_loaded_state_eligibility
+    kind: choose
+    value: loaded_state
+    cases:
+      "suppressed":
+        - id: end_pitch_suppressed
+          kind: end
+          state: suppressed
+      "lost":
+        - id: end_pitch_lost
+          kind: end
+          state: skipped_ineligible_state
+      "paid":
+        - id: end_pitch_paid
+          kind: end
+          state: skipped_ineligible_state
+      "dispatching":
+        - id: end_pitch_dispatching
+          kind: end
+          state: skipped_ineligible_state
+      "dispatch_ambiguous":
+        - id: end_pitch_ambiguous
+          kind: end
+          state: skipped_ineligible_state
+      "qualified":
+        - id: mark_qualified_from_state
+          kind: call
+          call: values.set
+          args:
+            values:
+              sales_qualified: "true"
+      "pitch_drafted":
+        - id: mark_qualified_from_drafted
+          kind: call
+          call: values.set
+          args:
+            values:
+              sales_qualified: "true"
+      "pitch_rejected":
+        - id: mark_qualified_from_rejected
+          kind: call
+          call: values.set
+          args:
+            values:
+              sales_qualified: "true"
+    default: []
+  - id: guard_pitch_suppressed_flag
+    kind: choose
+    value: loaded_suppressed
+    cases:
+      "true":
+        - id: end_pitch_suppressed_flag
+          kind: end
+          state: suppressed
+    default: []
+  - id: guard_pitch_qualified
+    kind: choose
+    value: sales_qualified
+    cases:
+      "true": []
+    default:
+      - id: end_pitch_not_qualified
+        kind: end
+        state: skipped_not_qualified
+  - id: guard_pitch_company
+    kind: choose
+    value: sales_prospect_company
+    cases:
+      "":
+        - id: end_pitch_missing_company
+          kind: end
+          state: skipped_incomplete_lead
+    default: []
+  - id: guard_pitch_lane
+    kind: choose
+    value: sales_icp_lane
+    cases:
+      "primary_dev": []
+      "secondary_ops": []
+    default:
+      - id: end_pitch_unsupported_lane
+        kind: end
+        state: skipped_unsupported_lane
+  - id: set_stage_pitch_draft
+    kind: call
+    call: values.set
+    args:
+      values:
+        guard_stage: "pitch_draft"
+  - id: build_pitch_draft
+    kind: restricted_agent
+    runtime: vm
+    minutes: 8
+    skills:
+      - .nosta/skills/building-pitch-artifacts/SKILL.md
+    references:
+      - .nosta/brand/brand-foundation.md
+      - .nosta/brand/voice-and-style.md
+      - .nosta/brand/proof-cards.md
+    tools: [sandbox_exec, sandbox_read, sandbox_write]
+    hooks:
+      - event: post
+        isolation: values
+        run: >-
+          test "$NOSTA_HOOK_ISOLATION" = values &&
+          /usr/local/bin/bun --no-env-file --config=/dev/null --no-install
+          "$NOSTA_TOOLS_DIR/pitch-artifact-guard.ts"
+    prompt: |
+      Read $NOSTA_VALUES_IN_FILE containing sales_target_id ({sales_target_id}),
+      sales_prospect_company ({sales_prospect_company}), sales_prospect_domain ({sales_prospect_domain}),
+      sales_prospect_url ({sales_prospect_url}), sales_icp_lane ({sales_icp_lane}),
+      sales_target_persona ({sales_target_persona}), sales_pain_evidence, sales_public_facts,
+      and pitch_booking_url ({pitch_booking_url}).
+      Follow the injected building-pitch-artifacts skill and brand references strictly.
+      Author a bespoke, interactive standalone typeKey=app HTML pitch artifact linking _nosta/kit.css
+      plus concise paired founder outreach copy (sales_subject, sales_copy_intro, sales_copy_close).
+      Write flat string JSON to $NOSTA_VALUES_FILE with keys: pitch_title, pitch_summary, pitch_html,
+      sales_subject, sales_copy_intro, sales_copy_close.
+  - id: set_stage_pitch_review
+    kind: call
+    call: values.set
+    args:
+      values:
+        guard_stage: "pitch_review"
+  - id: review_pitch_draft
+    kind: restricted_agent
+    runtime: vm
+    minutes: 5
+    skills:
+      - .nosta/skills/reviewing-pitch-artifacts/SKILL.md
+    references:
+      - .nosta/brand/voice-and-style.md
+      - .nosta/brand/proof-cards.md
+    tools: [sandbox_exec, sandbox_read, sandbox_write]
+    hooks:
+      - event: post
+        isolation: values
+        run: >-
+          test "$NOSTA_HOOK_ISOLATION" = values &&
+          /usr/local/bin/bun --no-env-file --config=/dev/null --no-install
+          "$NOSTA_TOOLS_DIR/pitch-artifact-guard.ts"
+    prompt: |
+      Read $NOSTA_VALUES_IN_FILE containing the Stage 1 prospect dossier, pitch_html, pitch_title,
+      pitch_summary, pitch_validated, pitch_validation_errors, sales_subject, sales_copy_intro,
+      and sales_copy_close.
+      Follow the injected reviewing-pitch-artifacts skill with zero author bias.
+      Write flat string JSON to $NOSTA_VALUES_FILE with keys: pitch_review_verdict ("approved" or
+      "changes_requested") and pitch_review_notes.
+  - id: handle_pitch_review_verdict
+    kind: choose
+    value: pitch_review_verdict
+    cases:
+      "approved": []
+    default:
+      - id: set_stage_pitch_revise
+        kind: call
+        call: values.set
+        args:
+          values:
+            guard_stage: "pitch_draft"
+      - id: revise_pitch_draft
+        kind: restricted_agent
+        runtime: vm
+        minutes: 8
+        skills:
+          - .nosta/skills/building-pitch-artifacts/SKILL.md
+        references:
+          - .nosta/brand/brand-foundation.md
+          - .nosta/brand/voice-and-style.md
+          - .nosta/brand/proof-cards.md
+        tools: [sandbox_exec, sandbox_read, sandbox_write]
+        hooks:
+          - event: post
+            isolation: values
+            run: >-
+              test "$NOSTA_HOOK_ISOLATION" = values &&
+              /usr/local/bin/bun --no-env-file --config=/dev/null --no-install
+              "$NOSTA_TOOLS_DIR/pitch-artifact-guard.ts"
+        prompt: |
+          Read $NOSTA_VALUES_IN_FILE including pitch_review_notes and pitch_validation_errors.
+          Fix every blocking defect cleanly in one bounded revision pass following building-pitch-artifacts.
+          Write updated flat string JSON (pitch_title, pitch_summary, pitch_html, sales_subject,
+          sales_copy_intro, sales_copy_close) to $NOSTA_VALUES_FILE.
+      - id: set_stage_pitch_re_review
+        kind: call
+        call: values.set
+        args:
+          values:
+            guard_stage: "pitch_review"
+      - id: re_review_pitch_draft
+        kind: restricted_agent
+        runtime: vm
+        minutes: 5
+        skills:
+          - .nosta/skills/reviewing-pitch-artifacts/SKILL.md
+        references:
+          - .nosta/brand/voice-and-style.md
+          - .nosta/brand/proof-cards.md
+        tools: [sandbox_exec, sandbox_read, sandbox_write]
+        hooks:
+          - event: post
+            isolation: values
+            run: >-
+              test "$NOSTA_HOOK_ISOLATION" = values &&
+              /usr/local/bin/bun --no-env-file --config=/dev/null --no-install
+              "$NOSTA_TOOLS_DIR/pitch-artifact-guard.ts"
+        prompt: |
+          Read $NOSTA_VALUES_IN_FILE containing the revised pitch artifact and paired outreach copy.
+          Perform a fresh unbiased review following reviewing-pitch-artifacts.
+          Write flat string JSON (pitch_review_verdict, pitch_review_notes) to $NOSTA_VALUES_FILE.
+      - id: gate_re_review_verdict
+        kind: choose
+        value: pitch_review_verdict
+        cases:
+          "approved": []
+        default:
+          - id: map_pitch_rejected_upsert
+            kind: call
+            call: values.set
+            args:
+              values:
+                crm_patch_mode: "stage2"
+                crm_lead_id: "{sales_target_id}"
+                crm_recipient: "{sales_recipient}"
+                crm_state: "pitch_rejected"
+                crm_score: "{sales_score}"
+                crm_copy_hash: "{loaded_copy_hash}"
+                crm_subject: ""
+                crm_message_id: "{loaded_message_id}"
+                crm_suppressed: "{loaded_suppressed}"
+                crm_consent: "{loaded_consent}"
+                crm_cooldown_active: "{loaded_cooldown_active}"
+                crm_week_date: "{week_date}"
+                crm_source: "{loaded_source}"
+                crm_icp_lane: "{sales_icp_lane}"
+                crm_company: "{sales_prospect_company}"
+                crm_domain: "{sales_prospect_domain}"
+                crm_contact_name: "{loaded_contact_name}"
+                crm_contact_provenance: "{loaded_contact_provenance}"
+                crm_followup_count: "{loaded_followup_count}"
+                crm_next_action_at: ""
+                crm_pitch_artifact_id: "{pitch_existing_artifact_id}"
+                crm_pitch_artifact_revision: "{pitch_expected_revision}"
+                crm_pitch_html_sha256: ""
+                crm_pitch_preview_url: ""
+                crm_pitch_share_url: ""
+                crm_pitch_title: "{pitch_title}"
+                crm_pitch_summary: "{pitch_summary}"
+                crm_review_verdict: "changes_requested"
+                crm_sales_copy_intro: ""
+                crm_sales_copy_close: ""
+          - id: persist_pitch_rejected
+            kind: flow
+            name: upsert_crm_lead
+            workspace: growth
+          - id: end_pitch_rejected
+            kind: end
+            state: skipped_pitch_rejected
+  - id: assert_pitch_validated
+    kind: call
+    call: values.set
+    args:
+      requireEqual:
+        pitch_validated_true: ["{pitch_validated}", "true"]
+        pitch_review_approved: ["{pitch_review_verdict}", "approved"]
+  - id: save_private_pitch_artifact
+    kind: choose
+    value: pitch_existing_artifact_id
+    cases:
+      "":
+        - id: create_private_pitch_artifact
+          kind: call
+          call: artifacts.create
+          retries: 1
+          args:
+            typeKey: "app"
+            collection: "pitch_artifacts"
+            slug: "pitch-{sales_target_id}"
+            status: "draft"
+            title: "{pitch_title}"
+            summary: "{pitch_summary}"
+            html: "{pitch_html}"
+          outputs:
+            pitch_artifact_id: artifact.id
+            pitch_artifact_revision: revision.revision
+            pitch_artifact_visibility: artifact.visibility
+            pitch_artifact_url: artifactUrl
+            pitch_design_warnings: designWarnings
+    default:
+      - id: update_private_pitch_artifact
+        kind: call
+        call: artifacts.update
+        retries: 1
+        args:
+          id: "{pitch_existing_artifact_id}"
+          ifMatch: "{pitch_expected_revision}"
+          status: "draft"
+          title: "{pitch_title}"
+          summary: "{pitch_summary}"
+          html: "{pitch_html}"
+        outputs:
+          pitch_artifact_id: artifact.id
+          pitch_artifact_revision: revision.revision
+          pitch_artifact_visibility: artifact.visibility
+          pitch_artifact_url: artifactUrl
+          pitch_design_warnings: designWarnings
+  - id: enforce_private_and_zero_warnings
+    kind: call
+    call: values.set
+    args:
+      requireEqual:
+        visibility_is_private: ["{pitch_artifact_visibility}", "private"]
+        zero_design_warnings: ["{pitch_design_warnings}", ""]
+      values:
+        pitch_preview_url: "{pitch_artifact_url}?rev={pitch_artifact_revision}"
+  - id: verify_stored_pitch_bytes
+    kind: call
+    call: artifacts.read_file
+    retries: 1
+    args:
+      artifactId: "{pitch_artifact_id}"
+      path: "index.html"
+    outputs:
+      stored_file_revision: revision
+      stored_file_sha256: sha256
+  - id: assert_stored_pitch_sha256
+    kind: call
+    call: values.set
+    args:
+      requireEqual:
+        stored_revision_matches:
+          ["{stored_file_revision}", "{pitch_artifact_revision}"]
+        stored_html_sha256_matches:
+          ["{stored_file_sha256}", "{pitch_html_sha256}"]
+  - id: map_pitch_drafted_upsert
+    kind: call
+    call: values.set
+    args:
+      values:
+        crm_patch_mode: "stage2"
+        crm_lead_id: "{sales_target_id}"
+        crm_recipient: "{sales_recipient}"
+        crm_state: "pitch_drafted"
+        crm_score: "{sales_score}"
+        crm_copy_hash: "{loaded_copy_hash}"
+        crm_subject: "{sales_subject}"
+        crm_message_id: "{loaded_message_id}"
+        crm_suppressed: "{loaded_suppressed}"
+        crm_consent: "{loaded_consent}"
+        crm_cooldown_active: "{loaded_cooldown_active}"
+        crm_week_date: "{week_date}"
+        crm_source: "{loaded_source}"
+        crm_icp_lane: "{sales_icp_lane}"
+        crm_company: "{sales_prospect_company}"
+        crm_domain: "{sales_prospect_domain}"
+        crm_contact_name: "{loaded_contact_name}"
+        crm_contact_provenance: "{loaded_contact_provenance}"
+        crm_followup_count: "{loaded_followup_count}"
+        crm_next_action_at: ""
+        crm_pitch_artifact_id: "{pitch_artifact_id}"
+        crm_pitch_artifact_revision: "{pitch_artifact_revision}"
+        crm_pitch_html_sha256: "{pitch_html_sha256}"
+        crm_pitch_preview_url: "{pitch_preview_url}"
+        crm_pitch_share_url: ""
+        crm_pitch_title: "{pitch_title}"
+        crm_pitch_summary: "{pitch_summary}"
+        crm_review_verdict: "approved"
+        crm_sales_copy_intro: "{sales_copy_intro}"
+        crm_sales_copy_close: "{sales_copy_close}"
+  - id: persist_pitch_drafted
+    kind: flow
+    name: upsert_crm_lead
+    workspace: growth

@@ -1,0 +1,641 @@
+name: send_daily_seo_report
+version: 1
+workspace: growth
+description: Persist daily SEO snapshot & history into Growth OS Artifact DB and optionally dispatch BYO-first email + linked Inbox report ($0 VM starts).
+defaults:
+  where: cloud
+values:
+  growth_artifact_id: "art_growth_os"
+  nosta_app_origin: "https://app.nosta.dev"
+  growth_artifact_url: ""
+  pulse_run_id: ""
+  pulse_date: ""
+  gsc_site_url: ""
+  gsc_start_date: ""
+  gsc_end_date: ""
+  gsc_28d_start_date: ""
+  gsc_ok: "0"
+  gsc_status: "unavailable"
+  gsc_summary: ""
+  gsc_ref: ""
+  gsc_ctr: ""
+  gsc_position: ""
+  gsc_top_page: ""
+  gsc_top_page_position: ""
+  gsc_top_page_impressions: ""
+  gsc_pages_json: "[]"
+  gsc_28d_clicks: ""
+  gsc_28d_impressions: ""
+  gsc_28d_position: ""
+  gsc_queries_json: "[]"
+  gsc_top_query: ""
+  gsc_top_query_impressions: ""
+  gsc_top_query_position: ""
+  gsc_sitemaps_json: "[]"
+  gsc_sitemap_submitted: ""
+  gsc_sitemap_indexed: ""
+  seo_report_inbox_enabled: "false"
+  seo_email_provider: ""
+  seo_cloudflare_account_id: ""
+  seo_email_from: ""
+  seo_email_to: ""
+  seo_email_fallback_to_nosta: "true"
+steps:
+  - id: init_seo_report_state
+    kind: call
+    call: values.set
+    args:
+      values:
+        seo_byo_email_sent: "false"
+        seo_byo_http_ok: ""
+        seo_byo_cf_success: ""
+        seo_byo_resend_id: ""
+        effective_inbox_notify_email: "false"
+        seo_inbox_item_id: ""
+        seo_inbox_email_status: ""
+        seo_inbox_created: "false"
+        prev_seo_date: ""
+        prev_seo_clicks: ""
+        prev_seo_impressions: ""
+        prev_seo_ctr: ""
+        prev_seo_position: ""
+        prev_seo_same_day: "false"
+        prev_seo_label: ""
+        seo_top_query_short: ""
+        seo_top_query_sub: ""
+        seo_digest_html: ""
+  - id: resolve_seo_run_id
+    kind: choose
+    value: pulse_run_id
+    cases:
+      "":
+        - id: default_seo_run_id
+          kind: call
+          call: values.set
+          args:
+            values:
+              pulse_run_id: "{run}"
+    default:
+      - id: keep_seo_run_id
+        kind: call
+        call: values.set
+        args:
+          values:
+            pulse_run_id: "{pulse_run_id}"
+  - id: resolve_seo_date
+    kind: choose
+    value: pulse_date
+    cases:
+      "":
+        - id: default_seo_date
+          kind: call
+          call: values.set
+          args:
+            values:
+              pulse_date: "{today_utc}"
+    default:
+      - id: keep_seo_date
+        kind: call
+        call: values.set
+        args:
+          values:
+            pulse_date: "{pulse_date}"
+  - id: resolve_seo_artifact_url
+    kind: choose
+    value: growth_artifact_url
+    cases:
+      "":
+        - id: default_seo_artifact_url
+          kind: call
+          call: values.set
+          args:
+            values:
+              effective_growth_artifact_url: "{nosta_app_origin}/artifacts/item/{growth_artifact_id}"
+    default:
+      - id: keep_seo_artifact_url
+        kind: call
+        call: values.set
+        args:
+          values:
+            effective_growth_artifact_url: "{growth_artifact_url}"
+  - id: read_prev_seo_latest
+    kind: call
+    call: artifacts.db_op
+    retries: 0
+    onError: continue
+    args:
+      artifactId: "{growth_artifact_id}"
+      op: get
+      path: "seo/latest"
+    outputs:
+      prev_seo_date: result.record.data.date
+      prev_seo_clicks: result.record.data.window7d.clicks
+      prev_seo_impressions: result.record.data.window7d.impressions
+      prev_seo_ctr: result.record.data.window7d.ctr
+      prev_seo_position: result.record.data.window7d.position
+  - id: check_prev_seo_same_day
+    kind: call
+    call: values.set
+    args:
+      equals:
+        prev_seo_same_day: ["{prev_seo_date}", "{pulse_date}"]
+  - id: resolve_prev_seo_baseline
+    kind: choose
+    value: prev_seo_same_day
+    cases:
+      "true":
+        - id: clear_same_day_prev_seo
+          kind: call
+          call: values.set
+          args:
+            values:
+              prev_seo_date: ""
+              prev_seo_clicks: ""
+              prev_seo_impressions: ""
+              prev_seo_ctr: ""
+              prev_seo_position: ""
+              prev_seo_label: ""
+    default:
+      - id: check_prev_seo_date_present
+        kind: choose
+        value: prev_seo_date
+        cases:
+          "": []
+        default:
+          - id: set_prev_seo_label
+            kind: call
+            call: values.set
+            args:
+              values:
+                prev_seo_label: "vs {prev_seo_date}"
+  - id: persist_seo_latest_artifact_db
+    kind: call
+    call: artifacts.db_op
+    retries: 0
+    onError: continue
+    args:
+      artifactId: "{growth_artifact_id}"
+      op: set
+      path: "seo/latest"
+      data:
+        schema: growth.seo-report/v1
+        date: "{pulse_date}"
+        runId: "{pulse_run_id}"
+        siteUrl: "{gsc_site_url}"
+        status: "{gsc_status}"
+        ok: "{gsc_ok}"
+        window7d:
+          startDate: "{gsc_start_date}"
+          endDate: "{gsc_end_date}"
+          clicks: "{gsc_summary}"
+          impressions: "{gsc_ref}"
+          ctr: "{gsc_ctr}"
+          position: "{gsc_position}"
+        window28d:
+          startDate: "{gsc_28d_start_date}"
+          endDate: "{gsc_end_date}"
+          clicks: "{gsc_28d_clicks}"
+          impressions: "{gsc_28d_impressions}"
+          position: "{gsc_28d_position}"
+        topPage:
+          page: "{gsc_top_page}"
+          impressions: "{gsc_top_page_impressions}"
+          position: "{gsc_top_page_position}"
+        topQuery:
+          query: "{gsc_top_query}"
+          impressions: "{gsc_top_query_impressions}"
+          position: "{gsc_top_query_position}"
+        sitemapsSummary:
+          submitted: "{gsc_sitemap_submitted}"
+          indexed: "{gsc_sitemap_indexed}"
+        pagesJson: "{gsc_pages_json}"
+        queriesJson: "{gsc_queries_json}"
+        sitemapsJson: "{gsc_sitemaps_json}"
+  - id: persist_seo_history_artifact_db
+    kind: call
+    call: artifacts.db_op
+    retries: 0
+    onError: continue
+    args:
+      artifactId: "{growth_artifact_id}"
+      op: set
+      path: "seo/history/{pulse_date}"
+      data:
+        schema: growth.seo-report/v1
+        date: "{pulse_date}"
+        runId: "{pulse_run_id}"
+        siteUrl: "{gsc_site_url}"
+        status: "{gsc_status}"
+        ok: "{gsc_ok}"
+        window7d:
+          startDate: "{gsc_start_date}"
+          endDate: "{gsc_end_date}"
+          clicks: "{gsc_summary}"
+          impressions: "{gsc_ref}"
+          ctr: "{gsc_ctr}"
+          position: "{gsc_position}"
+        window28d:
+          startDate: "{gsc_28d_start_date}"
+          endDate: "{gsc_end_date}"
+          clicks: "{gsc_28d_clicks}"
+          impressions: "{gsc_28d_impressions}"
+          position: "{gsc_28d_position}"
+        topPage:
+          page: "{gsc_top_page}"
+          impressions: "{gsc_top_page_impressions}"
+          position: "{gsc_top_page_position}"
+        topQuery:
+          query: "{gsc_top_query}"
+          impressions: "{gsc_top_query_impressions}"
+          position: "{gsc_top_query_position}"
+        sitemapsSummary:
+          submitted: "{gsc_sitemap_submitted}"
+          indexed: "{gsc_sitemap_indexed}"
+        pagesJson: "{gsc_pages_json}"
+        queriesJson: "{gsc_queries_json}"
+        sitemapsJson: "{gsc_sitemaps_json}"
+  - id: check_seo_inbox_enabled
+    kind: choose
+    value: seo_report_inbox_enabled
+    cases:
+      "true":
+        - id: build_seo_digest_copy
+          kind: call
+          call: values.set
+          args:
+            values:
+              seo_report_link: "{effective_growth_artifact_url}#seo"
+              seo_digest_subject: "Daily SEO Report ({pulse_date}): {gsc_summary} clicks · {gsc_ref} impressions (7d)"
+              seo_inbox_cause: "GSC ({gsc_status}) — 7d: {gsc_summary} clicks, {gsc_ref} impressions, avg pos {gsc_position} | 28d: {gsc_28d_clicks} clicks, {gsc_28d_impressions} impressions | Top page: {gsc_top_page} | Top query: {gsc_top_query} | Sitemaps indexed: {gsc_sitemap_indexed}/{gsc_sitemap_submitted}"
+              seo_digest_text: "Daily SEO Report — {pulse_date}\n\nStatus: {gsc_status}\n7d ({gsc_start_date} to {gsc_end_date}): {gsc_summary} clicks · {gsc_ref} impressions · avg pos {gsc_position}\n28d ({gsc_28d_start_date} to {gsc_end_date}): {gsc_28d_clicks} clicks · {gsc_28d_impressions} impressions · avg pos {gsc_28d_position}\nTop page: {gsc_top_page} (pos {gsc_top_page_position}, {gsc_top_page_impressions} impr)\nTop query: {gsc_top_query} (pos {gsc_top_query_position}, {gsc_top_query_impressions} impr)\nSitemaps indexed: {gsc_sitemap_indexed} / {gsc_sitemap_submitted}\n\nOpen the SEO tab in Growth OS: {effective_growth_artifact_url}#seo"
+            truncate:
+              seo_top_query_short:
+                value: "{gsc_top_query}"
+                maxChars: 72
+        - id: format_seo_top_query_sub
+          kind: choose
+          value: seo_top_query_short
+          cases:
+            "": []
+          default:
+            - id: set_seo_top_query_sub
+              kind: call
+              call: values.set
+              args:
+                values:
+                  seo_top_query_sub: "Pos {gsc_top_query_position} · {gsc_top_query_impressions} impr"
+        - id: render_seo_digest_html
+          kind: call
+          call: values.set
+          args:
+            emailReport:
+              seo_digest_html:
+                eyebrow: "Growth OS · Daily SEO"
+                title: "Daily SEO Report — {pulse_date}"
+                subtitle: "GSC {gsc_status} · 7d ({gsc_start_date} to {gsc_end_date}) · 28d from {gsc_28d_start_date}"
+                kpis:
+                  - label: "7d Clicks"
+                    value: "{gsc_summary}"
+                    format: int
+                    previous: "{prev_seo_clicks}"
+                    previousLabel: "{prev_seo_label}"
+                    sub: "28d: {gsc_28d_clicks}"
+                  - label: "7d Impressions"
+                    value: "{gsc_ref}"
+                    format: int
+                    previous: "{prev_seo_impressions}"
+                    previousLabel: "{prev_seo_label}"
+                    sub: "28d: {gsc_28d_impressions}"
+                  - label: "7d CTR"
+                    value: "{gsc_ctr}"
+                    format: percent
+                    previous: "{prev_seo_ctr}"
+                    previousLabel: "{prev_seo_label}"
+                  - label: "Avg Position (7d)"
+                    value: "{gsc_position}"
+                    format: decimal
+                    previous: "{prev_seo_position}"
+                    previousLabel: "{prev_seo_label}"
+                    deltaDirection: lower_better
+                    sub: "28d: {gsc_28d_position}"
+                  - label: "Sitemaps Indexed"
+                    value: "{gsc_sitemap_indexed}"
+                    format: int
+                    sub: "Submitted: {gsc_sitemap_submitted}"
+                  - label: "Top Query (7d)"
+                    value: "{seo_top_query_short}"
+                    format: text
+                    sub: "{seo_top_query_sub}"
+                tables:
+                  - title: "Top Pages (7d)"
+                    emptyText: "No page rows reported for this window."
+                    rowsJson: "{gsc_pages_json}"
+                    maxRows: 10
+                    columns:
+                      - label: "Page"
+                        path: "keys.0"
+                        format: url_path
+                      - label: "Clicks"
+                        path: "clicks"
+                        format: int
+                      - label: "Impr"
+                        path: "impressions"
+                        format: int
+                      - label: "CTR"
+                        path: "ctr"
+                        format: percent
+                      - label: "Pos"
+                        path: "position"
+                        format: decimal
+                  - title: "Top Queries (7d)"
+                    emptyText: "No query rows reported for this window."
+                    rowsJson: "{gsc_queries_json}"
+                    maxRows: 10
+                    columns:
+                      - label: "Query"
+                        path: "keys.0"
+                        format: text
+                      - label: "Clicks"
+                        path: "clicks"
+                        format: int
+                      - label: "Impr"
+                        path: "impressions"
+                        format: int
+                      - label: "CTR"
+                        path: "ctr"
+                        format: percent
+                      - label: "Pos"
+                        path: "position"
+                        format: decimal
+                  - title: "Sitemaps"
+                    emptyText: "No sitemaps reported."
+                    rowsJson: "{gsc_sitemaps_json}"
+                    maxRows: 5
+                    columns:
+                      - label: "Sitemap"
+                        path: "path"
+                        format: url_path
+                      - label: "Submitted"
+                        path: "contents.0.submitted"
+                        format: int
+                      - label: "Indexed"
+                        path: "contents.0.indexed"
+                        format: int
+                      - label: "Errors"
+                        path: "errors"
+                        format: int
+                cta:
+                  label: "Open SEO Tab in Growth OS"
+                  url: "{seo_report_link}"
+                footer: "Automated daily SEO report · Run {pulse_run_id}"
+        - id: dispatch_byo_email_if_configured
+          kind: choose
+          value: seo_email_provider
+          cases:
+            cloudflare:
+              - id: check_cf_account_id
+                kind: choose
+                value: seo_cloudflare_account_id
+                cases:
+                  "": []
+                default:
+                  - id: check_cf_from
+                    kind: choose
+                    value: seo_email_from
+                    cases:
+                      "": []
+                    default:
+                      - id: check_cf_to
+                        kind: choose
+                        value: seo_email_to
+                        cases:
+                          "": []
+                        default:
+                          - id: dispatch_byo_cloudflare_email
+                            kind: call
+                            call: http.request
+                            retries: 1
+                            onError: continue
+                            secrets: [CLOUDFLARE_EMAIL_API_TOKEN]
+                            args:
+                              url: "https://api.cloudflare.com/client/v4/accounts/{seo_cloudflare_account_id}/email/sending/send"
+                              method: POST
+                              auth:
+                                secret: CLOUDFLARE_EMAIL_API_TOKEN
+                                scheme: bearer
+                              body:
+                                from: "{seo_email_from}"
+                                to: "{seo_email_to}"
+                                subject: "{seo_digest_subject}"
+                                text: "{seo_digest_text}"
+                                html: "{seo_digest_html}"
+                              expectStatus: [200, 201, 202]
+                              parseJson: true
+                              timeoutMs: 10000
+                            outputs:
+                              seo_byo_http_ok: ok
+                              seo_byo_cf_success: body.success
+                          - id: build_cf_sent_key
+                            kind: call
+                            call: values.set
+                            args:
+                              values:
+                                seo_cf_sent_key: "{seo_byo_http_ok}:{seo_byo_cf_success}"
+                          - id: check_cf_sent
+                            kind: choose
+                            value: seo_cf_sent_key
+                            cases:
+                              "true:true":
+                                - id: mark_cf_byo_sent
+                                  kind: call
+                                  call: values.set
+                                  args:
+                                    values:
+                                      seo_byo_email_sent: "true"
+                            default: []
+            resend:
+              - id: check_resend_from
+                kind: choose
+                value: seo_email_from
+                cases:
+                  "": []
+                default:
+                  - id: check_resend_to
+                    kind: choose
+                    value: seo_email_to
+                    cases:
+                      "": []
+                    default:
+                      - id: dispatch_byo_resend_email
+                        kind: call
+                        call: http.request
+                        retries: 1
+                        onError: continue
+                        secrets: [RESEND_API_KEY]
+                        args:
+                          url: "https://api.resend.com/emails"
+                          method: POST
+                          auth:
+                            secret: RESEND_API_KEY
+                            scheme: bearer
+                          headers:
+                            Idempotency-Key: "daily-seo-{pulse_date}"
+                          body:
+                            from: "{seo_email_from}"
+                            to:
+                              - "{seo_email_to}"
+                            subject: "{seo_digest_subject}"
+                            text: "{seo_digest_text}"
+                            html: "{seo_digest_html}"
+                          expectStatus: [200, 201]
+                          parseJson: true
+                          timeoutMs: 10000
+                        outputs:
+                          seo_byo_http_ok: ok
+                          seo_byo_resend_id: body.id
+                      - id: check_resend_ok
+                        kind: choose
+                        value: seo_byo_http_ok
+                        cases:
+                          "true":
+                            - id: check_resend_id
+                              kind: choose
+                              value: seo_byo_resend_id
+                              cases:
+                                "": []
+                              default:
+                                - id: mark_resend_byo_sent
+                                  kind: call
+                                  call: values.set
+                                  args:
+                                    values:
+                                      seo_byo_email_sent: "true"
+                        default: []
+          default: []
+        - id: resolve_native_notify_email
+          kind: choose
+          value: seo_byo_email_sent
+          cases:
+            "true":
+              - id: suppress_duplicate_native_email
+                kind: call
+                call: values.set
+                args:
+                  values:
+                    effective_inbox_notify_email: "false"
+          default:
+            - id: check_byo_fallback_policy
+              kind: choose
+              value: seo_email_provider
+              cases:
+                cloudflare:
+                  - id: check_cf_fallback_flag
+                    kind: choose
+                    value: seo_email_fallback_to_nosta
+                    cases:
+                      "true":
+                        - id: resolve_cf_fallback_target
+                          kind: choose
+                          value: seo_email_to
+                          cases:
+                            "":
+                              - id: set_cf_fallback_self
+                                kind: call
+                                call: values.set
+                                args:
+                                  values:
+                                    effective_inbox_notify_email: "true"
+                          default:
+                            - id: set_cf_fallback_member
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  effective_inbox_notify_email: "{seo_email_to}"
+                    default:
+                      - id: keep_cf_fallback_disabled
+                        kind: call
+                        call: values.set
+                        args:
+                          values:
+                            effective_inbox_notify_email: "false"
+                resend:
+                  - id: check_resend_fallback_flag
+                    kind: choose
+                    value: seo_email_fallback_to_nosta
+                    cases:
+                      "true":
+                        - id: resolve_resend_fallback_target
+                          kind: choose
+                          value: seo_email_to
+                          cases:
+                            "":
+                              - id: set_resend_fallback_self
+                                kind: call
+                                call: values.set
+                                args:
+                                  values:
+                                    effective_inbox_notify_email: "true"
+                          default:
+                            - id: set_resend_fallback_member
+                              kind: call
+                              call: values.set
+                              args:
+                                values:
+                                  effective_inbox_notify_email: "{seo_email_to}"
+                    default:
+                      - id: keep_resend_fallback_disabled
+                        kind: call
+                        call: values.set
+                        args:
+                          values:
+                            effective_inbox_notify_email: "false"
+              default:
+                - id: resolve_native_email_target
+                  kind: choose
+                  value: seo_email_to
+                  cases:
+                    "":
+                      - id: set_native_email_self
+                        kind: call
+                        call: values.set
+                        args:
+                          values:
+                            effective_inbox_notify_email: "true"
+                  default:
+                    - id: set_native_email_member
+                      kind: call
+                      call: values.set
+                      args:
+                        values:
+                          effective_inbox_notify_email: "{seo_email_to}"
+        - id: create_daily_seo_inbox_item
+          kind: call
+          call: inbox.create
+          retries: 0
+          onError: continue
+          args:
+            kind: growth-daily-seo-report
+            ticket: growth-seo-report
+            what: "{seo_digest_subject}"
+            cause: "{seo_inbox_cause}"
+            action: "Open the SEO tab in Growth OS"
+            link: "{seo_report_link}"
+            notifyEmail: "{effective_inbox_notify_email}"
+            notifyEmailKey: "daily-seo-{pulse_date}"
+          outputs:
+            seo_inbox_item_id: item.id
+            seo_inbox_email_status: emailNotification.status
+        - id: check_seo_inbox_created
+          kind: choose
+          value: seo_inbox_item_id
+          cases:
+            "": []
+          default:
+            - id: mark_seo_inbox_created
+              kind: call
+              call: values.set
+              args:
+                values:
+                  seo_inbox_created: "true"
+    default: []

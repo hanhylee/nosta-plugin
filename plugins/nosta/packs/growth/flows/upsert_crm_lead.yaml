@@ -1,0 +1,637 @@
+name: upsert_crm_lead
+version: 1
+workspace: growth
+description: Reusable $0-VM subflow computing deterministic 31-bit intHashes D1 row key, checking for key collisions, branching YAML null for empty nullable timestamp/message_id columns, and performing non-destructive set/patch upserts across Managed D1 crm_leads and Artifact DB crm/leads/{crm_lead_id}.
+defaults:
+  where: cloud
+values:
+  growth_db_id: ""
+  growth_db_name: "growth"
+  growth_artifact_id: "art_growth_os"
+  growth_artifact_url: "https://app.nosta.dev/artifacts/item/art_growth_os"
+  crm_patch_mode: "stage1"
+  crm_lead_id: ""
+  crm_row_key: ""
+  crm_recipient: ""
+  crm_state: "signal"
+  crm_score: "0"
+  crm_copy_hash: ""
+  crm_subject: ""
+  crm_message_id: ""
+  crm_suppressed: "false"
+  crm_consent: "false"
+  crm_cooldown_active: "false"
+  crm_week_date: ""
+  crm_source: "exa"
+  crm_icp_lane: "other"
+  crm_company: ""
+  crm_domain: ""
+  crm_url: ""
+  crm_contact_name: ""
+  crm_contact_role: ""
+  crm_contact_provenance: "unresolved"
+  crm_followup_count: "0"
+  crm_next_action_at: ""
+  crm_score_breakdown: "{}"
+  crm_pain_themes: "[]"
+  crm_pain_evidence: ""
+  crm_public_facts: "[]"
+  crm_evidence: "[]"
+  crm_discard_reason: ""
+  crm_pitch_artifact_id: ""
+  crm_pitch_artifact_revision: ""
+  crm_pitch_html_sha256: ""
+  crm_pitch_preview_url: ""
+  crm_pitch_share_url: ""
+  crm_pitch_share_token: ""
+  crm_pitch_title: ""
+  crm_pitch_summary: ""
+  crm_review_verdict: ""
+  crm_sales_copy_intro: ""
+  crm_sales_copy_close: ""
+  crm_initial_sent_at: ""
+  crm_last_sent_at: ""
+steps:
+  - id: guard_crm_lead_id
+    kind: choose
+    value: crm_lead_id
+    cases:
+      "":
+        - id: end_missing_crm_lead_id
+          kind: end
+          state: skipped_missing_lead_id
+    default:
+      - id: resolve_crm_week_date
+        kind: choose
+        value: crm_week_date
+        cases:
+          "":
+            - id: default_crm_week_date
+              kind: call
+              call: values.set
+              args:
+                values:
+                  crm_week_date: "{today_utc}"
+        default: []
+  - id: compute_crm_row_key
+    kind: call
+    call: values.set
+    args:
+      values:
+        crm_d1_existing_lead_id: ""
+        crm_art_existing_id: ""
+        crm_key_matches: "true"
+        crm_has_msg: "0"
+        crm_has_next: "0"
+      intHashes:
+        crm_row_key: "{crm_lead_id}"
+  - id: read_crm_d1_row
+    kind: call
+    call: storage.databases_query
+    retries: 1
+    args:
+      id: "{growth_db_id}"
+      name: "{growth_db_name}"
+      tableName: crm_leads
+      kind: read
+      key: "{crm_row_key}"
+    outputs:
+      crm_d1_existing_lead_id: row.lead_id
+  - id: check_crm_d1_collision
+    kind: choose
+    value: crm_d1_existing_lead_id
+    cases:
+      "": []
+    default:
+      - id: compare_crm_d1_lead_id
+        kind: call
+        call: values.set
+        args:
+          equals:
+            crm_key_matches: ["{crm_d1_existing_lead_id}", "{crm_lead_id}"]
+      - id: guard_crm_key_collision
+        kind: choose
+        value: crm_key_matches
+        cases:
+          "true": []
+        default:
+          - id: alert_crm_key_collision
+            kind: call
+            call: inbox.create
+            retries: 0
+            args:
+              kind: "growth-crm-key-collision"
+              ticket: "crm-collision-{crm_row_key}"
+              flowId: "{run}"
+              replaceOpen: true
+              what: "CRM D1 row key collision at key {crm_row_key}"
+              cause: "Attempted to write lead_id={crm_lead_id} to crm_leads row key={crm_row_key}, but row is already occupied by lead_id={crm_d1_existing_lead_id}. Aborted to protect existing lead."
+              action: "Inspect crm_leads row {crm_row_key} and assign a distinct lead_id before retrying."
+              link: "{growth_artifact_url}"
+          - id: end_crm_key_collision
+            kind: end
+            state: crm_key_collision
+  - id: flag_crm_message_id
+    kind: choose
+    value: crm_message_id
+    cases:
+      "": []
+    default:
+      - id: set_crm_has_msg
+        kind: call
+        call: values.set
+        args:
+          values:
+            crm_has_msg: "1"
+  - id: flag_crm_next_action_at
+    kind: choose
+    value: crm_next_action_at
+    cases:
+      "": []
+    default:
+      - id: set_crm_has_next
+        kind: call
+        call: values.set
+        args:
+          values:
+            crm_has_next: "1"
+  - id: build_crm_d1_mode_key
+    kind: call
+    call: values.set
+    args:
+      values:
+        crm_null_flags: "{crm_has_msg}:{crm_has_next}"
+  - id: write_crm_d1_row
+    kind: choose
+    value: crm_d1_existing_lead_id
+    cases:
+      "":
+        - id: insert_crm_d1_by_null_flags
+          kind: choose
+          value: crm_null_flags
+          cases:
+            "0:0":
+              - id: insert_crm_d1_00
+                kind: call
+                call: storage.databases_query
+                retries: 0
+                args:
+                  id: "{growth_db_id}"
+                  name: "{growth_db_name}"
+                  tableName: crm_leads
+                  kind: insert
+                  key: "{crm_row_key}"
+                  values:
+                    lead_id: "{crm_lead_id}"
+                    recipient: "{crm_recipient}"
+                    state: "{crm_state}"
+                    score: "{crm_score}"
+                    copy_hash: "{crm_copy_hash}"
+                    subject: "{crm_subject}"
+                    message_id: null
+                    suppressed: "{crm_suppressed}"
+                    consent: "{crm_consent}"
+                    cooldown_active: "{crm_cooldown_active}"
+                    week_date: "{crm_week_date}"
+                    source: "{crm_source}"
+                    icp_lane: "{crm_icp_lane}"
+                    company: "{crm_company}"
+                    domain: "{crm_domain}"
+                    contact_name: "{crm_contact_name}"
+                    contact_provenance: "{crm_contact_provenance}"
+                    followup_count: "{crm_followup_count}"
+                    next_action_at: null
+                    pitch_artifact_id: "{crm_pitch_artifact_id}"
+                    pitch_share_url: "{crm_pitch_share_url}"
+                    pitch_html_sha256: "{crm_pitch_html_sha256}"
+            "0:1":
+              - id: insert_crm_d1_01
+                kind: call
+                call: storage.databases_query
+                retries: 0
+                args:
+                  id: "{growth_db_id}"
+                  name: "{growth_db_name}"
+                  tableName: crm_leads
+                  kind: insert
+                  key: "{crm_row_key}"
+                  values:
+                    lead_id: "{crm_lead_id}"
+                    recipient: "{crm_recipient}"
+                    state: "{crm_state}"
+                    score: "{crm_score}"
+                    copy_hash: "{crm_copy_hash}"
+                    subject: "{crm_subject}"
+                    message_id: null
+                    suppressed: "{crm_suppressed}"
+                    consent: "{crm_consent}"
+                    cooldown_active: "{crm_cooldown_active}"
+                    week_date: "{crm_week_date}"
+                    source: "{crm_source}"
+                    icp_lane: "{crm_icp_lane}"
+                    company: "{crm_company}"
+                    domain: "{crm_domain}"
+                    contact_name: "{crm_contact_name}"
+                    contact_provenance: "{crm_contact_provenance}"
+                    followup_count: "{crm_followup_count}"
+                    next_action_at: "{crm_next_action_at}"
+                    pitch_artifact_id: "{crm_pitch_artifact_id}"
+                    pitch_share_url: "{crm_pitch_share_url}"
+                    pitch_html_sha256: "{crm_pitch_html_sha256}"
+            "1:0":
+              - id: insert_crm_d1_10
+                kind: call
+                call: storage.databases_query
+                retries: 0
+                args:
+                  id: "{growth_db_id}"
+                  name: "{growth_db_name}"
+                  tableName: crm_leads
+                  kind: insert
+                  key: "{crm_row_key}"
+                  values:
+                    lead_id: "{crm_lead_id}"
+                    recipient: "{crm_recipient}"
+                    state: "{crm_state}"
+                    score: "{crm_score}"
+                    copy_hash: "{crm_copy_hash}"
+                    subject: "{crm_subject}"
+                    message_id: "{crm_message_id}"
+                    suppressed: "{crm_suppressed}"
+                    consent: "{crm_consent}"
+                    cooldown_active: "{crm_cooldown_active}"
+                    week_date: "{crm_week_date}"
+                    source: "{crm_source}"
+                    icp_lane: "{crm_icp_lane}"
+                    company: "{crm_company}"
+                    domain: "{crm_domain}"
+                    contact_name: "{crm_contact_name}"
+                    contact_provenance: "{crm_contact_provenance}"
+                    followup_count: "{crm_followup_count}"
+                    next_action_at: null
+                    pitch_artifact_id: "{crm_pitch_artifact_id}"
+                    pitch_share_url: "{crm_pitch_share_url}"
+                    pitch_html_sha256: "{crm_pitch_html_sha256}"
+          default:
+            - id: insert_crm_d1_11
+              kind: call
+              call: storage.databases_query
+              retries: 0
+              args:
+                id: "{growth_db_id}"
+                name: "{growth_db_name}"
+                tableName: crm_leads
+                kind: insert
+                key: "{crm_row_key}"
+                values:
+                  lead_id: "{crm_lead_id}"
+                  recipient: "{crm_recipient}"
+                  state: "{crm_state}"
+                  score: "{crm_score}"
+                  copy_hash: "{crm_copy_hash}"
+                  subject: "{crm_subject}"
+                  message_id: "{crm_message_id}"
+                  suppressed: "{crm_suppressed}"
+                  consent: "{crm_consent}"
+                  cooldown_active: "{crm_cooldown_active}"
+                  week_date: "{crm_week_date}"
+                  source: "{crm_source}"
+                  icp_lane: "{crm_icp_lane}"
+                  company: "{crm_company}"
+                  domain: "{crm_domain}"
+                  contact_name: "{crm_contact_name}"
+                  contact_provenance: "{crm_contact_provenance}"
+                  followup_count: "{crm_followup_count}"
+                  next_action_at: "{crm_next_action_at}"
+                  pitch_artifact_id: "{crm_pitch_artifact_id}"
+                  pitch_share_url: "{crm_pitch_share_url}"
+                  pitch_html_sha256: "{crm_pitch_html_sha256}"
+    default:
+      - id: update_crm_d1_by_null_flags
+        kind: choose
+        value: crm_null_flags
+        cases:
+          "0:0":
+            - id: update_crm_d1_00
+              kind: call
+              call: storage.databases_query
+              retries: 0
+              args:
+                id: "{growth_db_id}"
+                name: "{growth_db_name}"
+                tableName: crm_leads
+                kind: update
+                key: "{crm_row_key}"
+                values:
+                  lead_id: "{crm_lead_id}"
+                  recipient: "{crm_recipient}"
+                  state: "{crm_state}"
+                  score: "{crm_score}"
+                  copy_hash: "{crm_copy_hash}"
+                  subject: "{crm_subject}"
+                  message_id: null
+                  suppressed: "{crm_suppressed}"
+                  consent: "{crm_consent}"
+                  cooldown_active: "{crm_cooldown_active}"
+                  week_date: "{crm_week_date}"
+                  source: "{crm_source}"
+                  icp_lane: "{crm_icp_lane}"
+                  company: "{crm_company}"
+                  domain: "{crm_domain}"
+                  contact_name: "{crm_contact_name}"
+                  contact_provenance: "{crm_contact_provenance}"
+                  followup_count: "{crm_followup_count}"
+                  next_action_at: null
+                  pitch_artifact_id: "{crm_pitch_artifact_id}"
+                  pitch_share_url: "{crm_pitch_share_url}"
+                  pitch_html_sha256: "{crm_pitch_html_sha256}"
+          "0:1":
+            - id: update_crm_d1_01
+              kind: call
+              call: storage.databases_query
+              retries: 0
+              args:
+                id: "{growth_db_id}"
+                name: "{growth_db_name}"
+                tableName: crm_leads
+                kind: update
+                key: "{crm_row_key}"
+                values:
+                  lead_id: "{crm_lead_id}"
+                  recipient: "{crm_recipient}"
+                  state: "{crm_state}"
+                  score: "{crm_score}"
+                  copy_hash: "{crm_copy_hash}"
+                  subject: "{crm_subject}"
+                  message_id: null
+                  suppressed: "{crm_suppressed}"
+                  consent: "{crm_consent}"
+                  cooldown_active: "{crm_cooldown_active}"
+                  week_date: "{crm_week_date}"
+                  source: "{crm_source}"
+                  icp_lane: "{crm_icp_lane}"
+                  company: "{crm_company}"
+                  domain: "{crm_domain}"
+                  contact_name: "{crm_contact_name}"
+                  contact_provenance: "{crm_contact_provenance}"
+                  followup_count: "{crm_followup_count}"
+                  next_action_at: "{crm_next_action_at}"
+                  pitch_artifact_id: "{crm_pitch_artifact_id}"
+                  pitch_share_url: "{crm_pitch_share_url}"
+                  pitch_html_sha256: "{crm_pitch_html_sha256}"
+          "1:0":
+            - id: update_crm_d1_10
+              kind: call
+              call: storage.databases_query
+              retries: 0
+              args:
+                id: "{growth_db_id}"
+                name: "{growth_db_name}"
+                tableName: crm_leads
+                kind: update
+                key: "{crm_row_key}"
+                values:
+                  lead_id: "{crm_lead_id}"
+                  recipient: "{crm_recipient}"
+                  state: "{crm_state}"
+                  score: "{crm_score}"
+                  copy_hash: "{crm_copy_hash}"
+                  subject: "{crm_subject}"
+                  message_id: "{crm_message_id}"
+                  suppressed: "{crm_suppressed}"
+                  consent: "{crm_consent}"
+                  cooldown_active: "{crm_cooldown_active}"
+                  week_date: "{crm_week_date}"
+                  source: "{crm_source}"
+                  icp_lane: "{crm_icp_lane}"
+                  company: "{crm_company}"
+                  domain: "{crm_domain}"
+                  contact_name: "{crm_contact_name}"
+                  contact_provenance: "{crm_contact_provenance}"
+                  followup_count: "{crm_followup_count}"
+                  next_action_at: null
+                  pitch_artifact_id: "{crm_pitch_artifact_id}"
+                  pitch_share_url: "{crm_pitch_share_url}"
+                  pitch_html_sha256: "{crm_pitch_html_sha256}"
+        default:
+          - id: update_crm_d1_11
+            kind: call
+            call: storage.databases_query
+            retries: 0
+            args:
+              id: "{growth_db_id}"
+              name: "{growth_db_name}"
+              tableName: crm_leads
+              kind: update
+              key: "{crm_row_key}"
+              values:
+                lead_id: "{crm_lead_id}"
+                recipient: "{crm_recipient}"
+                state: "{crm_state}"
+                score: "{crm_score}"
+                copy_hash: "{crm_copy_hash}"
+                subject: "{crm_subject}"
+                message_id: "{crm_message_id}"
+                suppressed: "{crm_suppressed}"
+                consent: "{crm_consent}"
+                cooldown_active: "{crm_cooldown_active}"
+                week_date: "{crm_week_date}"
+                source: "{crm_source}"
+                icp_lane: "{crm_icp_lane}"
+                company: "{crm_company}"
+                domain: "{crm_domain}"
+                contact_name: "{crm_contact_name}"
+                contact_provenance: "{crm_contact_provenance}"
+                followup_count: "{crm_followup_count}"
+                next_action_at: "{crm_next_action_at}"
+                pitch_artifact_id: "{crm_pitch_artifact_id}"
+                pitch_share_url: "{crm_pitch_share_url}"
+                pitch_html_sha256: "{crm_pitch_html_sha256}"
+  - id: read_crm_artifact_existing
+    kind: call
+    call: artifacts.db_op
+    retries: 1
+    args:
+      artifactId: "{growth_artifact_id}"
+      op: get
+      path: "crm/leads/{crm_lead_id}"
+    outputs:
+      crm_art_existing_id: result.record.data.leadId
+  - id: write_crm_artifact_lead
+    kind: choose
+    value: crm_art_existing_id
+    cases:
+      "":
+        - id: set_crm_artifact_new
+          kind: call
+          call: artifacts.db_op
+          retries: 0
+          args:
+            artifactId: "{growth_artifact_id}"
+            op: set
+            path: "crm/leads/{crm_lead_id}"
+            data:
+              schema: growth.crm.lead/v1
+              leadId: "{crm_lead_id}"
+              rowKey: "{crm_row_key}"
+              source: "{crm_source}"
+              icpLane: "{crm_icp_lane}"
+              company: "{crm_company}"
+              domain: "{crm_domain}"
+              url: "{crm_url}"
+              contactName: "{crm_contact_name}"
+              contactRole: "{crm_contact_role}"
+              recipient: "{crm_recipient}"
+              contactProvenance: "{crm_contact_provenance}"
+              state: "{crm_state}"
+              score: "{crm_score}"
+              scoreBreakdown: "{crm_score_breakdown}"
+              painThemes: "{crm_pain_themes}"
+              painEvidence: "{crm_pain_evidence}"
+              publicFacts: "{crm_public_facts}"
+              evidence: "{crm_evidence}"
+              discardReason: "{crm_discard_reason}"
+              copyHash: "{crm_copy_hash}"
+              subject: "{crm_subject}"
+              messageId: "{crm_message_id}"
+              suppressed: "{crm_suppressed}"
+              consent: "{crm_consent}"
+              cooldownActive: "{crm_cooldown_active}"
+              followupCount: "{crm_followup_count}"
+              nextActionAt: "{crm_next_action_at}"
+              initialSentAt: "{crm_initial_sent_at}"
+              lastSentAt: "{crm_last_sent_at}"
+              pitchArtifactId: "{crm_pitch_artifact_id}"
+              pitchArtifactRevision: "{crm_pitch_artifact_revision}"
+              pitchHtmlSha256: "{crm_pitch_html_sha256}"
+              pitchPreviewUrl: "{crm_pitch_preview_url}"
+              pitchShareUrl: "{crm_pitch_share_url}"
+              pitchShareToken: "{crm_pitch_share_token}"
+              pitchTitle: "{crm_pitch_title}"
+              pitchSummary: "{crm_pitch_summary}"
+              reviewVerdict: "{crm_review_verdict}"
+              salesSubject: "{crm_subject}"
+              salesCopyIntro: "{crm_sales_copy_intro}"
+              salesCopyClose: "{crm_sales_copy_close}"
+              weekDate: "{crm_week_date}"
+    default:
+      - id: patch_crm_artifact_by_mode
+        kind: choose
+        value: crm_patch_mode
+        cases:
+          "stage2":
+            - id: patch_crm_artifact_stage2
+              kind: call
+              call: artifacts.db_op
+              retries: 0
+              args:
+                artifactId: "{growth_artifact_id}"
+                op: patch
+                path: "crm/leads/{crm_lead_id}"
+                data:
+                  state: "{crm_state}"
+                  pitchArtifactId: "{crm_pitch_artifact_id}"
+                  pitchArtifactRevision: "{crm_pitch_artifact_revision}"
+                  pitchHtmlSha256: "{crm_pitch_html_sha256}"
+                  pitchPreviewUrl: "{crm_pitch_preview_url}"
+                  pitchShareUrl: "{crm_pitch_share_url}"
+                  pitchTitle: "{crm_pitch_title}"
+                  pitchSummary: "{crm_pitch_summary}"
+                  reviewVerdict: "{crm_review_verdict}"
+                  subject: "{crm_subject}"
+                  salesSubject: "{crm_subject}"
+                  salesCopyIntro: "{crm_sales_copy_intro}"
+                  salesCopyClose: "{crm_sales_copy_close}"
+                  weekDate: "{crm_week_date}"
+          "stage3":
+            - id: patch_crm_artifact_stage3
+              kind: call
+              call: artifacts.db_op
+              retries: 0
+              args:
+                artifactId: "{growth_artifact_id}"
+                op: patch
+                path: "crm/leads/{crm_lead_id}"
+                data:
+                  recipient: "{crm_recipient}"
+                  contactProvenance: "{crm_contact_provenance}"
+                  state: "{crm_state}"
+                  copyHash: "{crm_copy_hash}"
+                  subject: "{crm_subject}"
+                  messageId: "{crm_message_id}"
+                  suppressed: "{crm_suppressed}"
+                  consent: "{crm_consent}"
+                  cooldownActive: "{crm_cooldown_active}"
+                  followupCount: "{crm_followup_count}"
+                  nextActionAt: "{crm_next_action_at}"
+                  initialSentAt: "{crm_initial_sent_at}"
+                  lastSentAt: "{crm_last_sent_at}"
+                  pitchShareUrl: "{crm_pitch_share_url}"
+                  pitchShareToken: "{crm_pitch_share_token}"
+                  weekDate: "{crm_week_date}"
+        default:
+          - id: patch_crm_artifact_stage1
+            kind: call
+            call: artifacts.db_op
+            retries: 0
+            args:
+              artifactId: "{growth_artifact_id}"
+              op: patch
+              path: "crm/leads/{crm_lead_id}"
+              data:
+                source: "{crm_source}"
+                icpLane: "{crm_icp_lane}"
+                company: "{crm_company}"
+                domain: "{crm_domain}"
+                url: "{crm_url}"
+                contactName: "{crm_contact_name}"
+                contactRole: "{crm_contact_role}"
+                recipient: "{crm_recipient}"
+                contactProvenance: "{crm_contact_provenance}"
+                state: "{crm_state}"
+                score: "{crm_score}"
+                scoreBreakdown: "{crm_score_breakdown}"
+                painThemes: "{crm_pain_themes}"
+                painEvidence: "{crm_pain_evidence}"
+                publicFacts: "{crm_public_facts}"
+                evidence: "{crm_evidence}"
+                discardReason: "{crm_discard_reason}"
+                suppressed: "{crm_suppressed}"
+                consent: "{crm_consent}"
+                cooldownActive: "{crm_cooldown_active}"
+                weekDate: "{crm_week_date}"
+  - id: mirror_crm_latest_summary
+    kind: call
+    call: artifacts.db_op
+    retries: 0
+    onError: continue
+    args:
+      artifactId: "{growth_artifact_id}"
+      op: set
+      path: "crm/latest"
+      data:
+        schema: growth.crm/v1
+        leadId: "{crm_lead_id}"
+        rowKey: "{crm_row_key}"
+        source: "{crm_source}"
+        icpLane: "{crm_icp_lane}"
+        company: "{crm_company}"
+        domain: "{crm_domain}"
+        contactName: "{crm_contact_name}"
+        contactProvenance: "{crm_contact_provenance}"
+        recipient: "{crm_recipient}"
+        state: "{crm_state}"
+        score: "{crm_score}"
+        copyHash: "{crm_copy_hash}"
+        subject: "{crm_subject}"
+        messageId: "{crm_message_id}"
+        suppressed: "{crm_suppressed}"
+        consent: "{crm_consent}"
+        cooldownActive: "{crm_cooldown_active}"
+        followupCount: "{crm_followup_count}"
+        nextActionAt: "{crm_next_action_at}"
+        pitchArtifactId: "{crm_pitch_artifact_id}"
+        pitchPreviewUrl: "{crm_pitch_preview_url}"
+        pitchShareUrl: "{crm_pitch_share_url}"
+        pitchHtmlSha256: "{crm_pitch_html_sha256}"
+        weekDate: "{crm_week_date}"
