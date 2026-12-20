@@ -56,8 +56,15 @@ Verify either connection by asking for an artifact link, a workflow’s current 
 
 See [Install & Connect](https://docs.nosta.dev/getting-started/install/), [Troubleshooting](https://docs.nosta.dev/reference/faq/) and [Privacy](https://nosta.dev/privacy). Marketplace installation is independent of vendor directory approval.
 
+## Guides & Answers
+- [Engineering Answers](https://nosta.dev/answers) and [Nosta Blog](https://nosta.dev/blog)
+- [How to run scheduled AI agents without exposing production credentials](https://nosta.dev/answers/run-scheduled-ai-agents-without-exposing-credentials)
+- [How to prevent automated agent retries from causing duplicate side effects](https://nosta.dev/answers/prevent-automated-agent-retries-from-causing-duplicate-side-effects)
+- [Durable YAML workflows for AI coding agents](https://nosta.dev/blog/durable-yaml-workflows-for-ai-coding-agents)
+- [MCP security boundaries for AI coding agents](https://nosta.dev/blog/mcp-security-boundaries-for-ai-coding-agents)
+
 ## Surfaces & Links
 - **Remote MCP (`https://app.nosta.dev/mcp`)**: catalog toolkits, `wait_for_flow`, `validate_flow_yaml`.
 - **Local CLI (`nosta`)**: `init`, `flow`, `artifact`, `proof`, `run`, `time`, `secret`, `doctor`, `sync`, `signal`.
 - **Hooks**: zero native hooks; author explicitly via `create-hooks`.
-- Console: https://app.nosta.dev · Docs: https://docs.nosta.dev · Site: https://nosta.dev
+- Console: https://app.nosta.dev · Docs: https://docs.nosta.dev · Answers: https://nosta.dev/answers · Blog: https://nosta.dev/blog · Site: https://nosta.dev
