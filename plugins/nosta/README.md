@@ -8,11 +8,11 @@ Paste this prompt into your coding agent, local or cloud. It installs Nosta, sig
 ```text
 Set up Nosta (https://nosta.dev) for this coding agent using OAuth. Use this same sign-in path for local and hosted sessions; do not ask me to create an API key.
 
-1. Identify this client: Claude Code, Codex, Cursor, Windsurf, OpenCode, Antigravity, or Muse. Check whether a Nosta plugin or MCP connection already exists; reuse it instead of adding a duplicate.
+1. Identify this client: Claude Code, Codex, Cursor, Windsurf, OpenCode, Antigravity, or Muse. Check whether a Nosta plugin or MCP connection already exists; reuse an existing https://app.nosta.dev/mcp developer connection instead of adding a duplicate. If only a hosted directory plugin (`https://app.nosta.dev/mcp/directory` or `/mcp/directory/read-only`) is installed, keep it only when scoped read/draft access is intended; otherwise configure the full https://app.nosta.dev/mcp developer connection below.
 
 2. Install or update Nosta.
    - In a local session with shell access, run `npx -y @nostadev/mcp init`. This detects installed clients and configures Nosta skills, rules, and the OAuth MCP connection. If detection misses this client, specify its name, for example `npx -y @nostadev/mcp init claude` or `npx -y @nostadev/mcp init antigravity`.
-   - For the Claude Code or Muse native plugin, use the client's plugin installer for `hanhylee/nosta-plugin`, then authenticate its Nosta MCP server.
+   - For the Claude Code or Muse full developer native plugin, install from `hanhylee/nosta-plugin` (in Claude Code: `/plugin marketplace add hanhylee/nosta-plugin`, then `/plugin install nosta@nosta-plugin`), then authenticate its Nosta MCP server.
    - In a hosted session, configure a remote MCP connection in the host's account or environment settings using https://app.nosta.dev/mcp and OAuth. Claude Code on the web: add Nosta under connectors; from a supported Claude Code terminal, `claude mcp add --web nosta https://app.nosta.dev/mcp` adds that account connector. Install skills separately using the same initializer in a persistent setup script when needed. If this hosted client has no OAuth connector UI, explain the specific limitation; do not silently switch to API keys.
    - If network access is restricted, allow `nosta.dev`, `docs.nosta.dev`, `app.nosta.dev`, and `registry.npmjs.org`.
 
@@ -23,7 +23,7 @@ Set up Nosta (https://nosta.dev) for this coding agent using OAuth. Use this sam
    - Cursor, Windsurf, Antigravity, and Muse: select Nosta in the client's MCP settings and finish its OAuth authentication prompt. Antigravity CLI also exposes Authenticate under `/mcp`.
    Never request an API key, OAuth token, password, or authorization code in chat.
 
-4. Verify the authenticated connection by calling Nosta's `toolkits_list`. If the connection is not loaded, reload MCP servers or start a new client session and retry. A `401` from an unauthenticated HTTP probe proves reachability only, not successful sign-in. Do not report setup complete until the authenticated tool call succeeds.
+4. Verify the authenticated connection: call Nosta's `toolkits_list` for the full `https://app.nosta.dev/mcp` connection, or a scoped read tool such as `flows_list` or `artifacts_list` when intentionally using a `/mcp/directory` connection. If the connection is not loaded, reload MCP servers or start a new client session and retry. A `401` from an unauthenticated HTTP probe proves reachability only, not successful sign-in. Do not report setup complete until the authenticated tool call succeeds.
 
 5. Reply with at most five bullets: client, files changed, OAuth sign-in result, authenticated tool result, and any exact remaining action. If blocked, say where rather than declaring success.
 ```

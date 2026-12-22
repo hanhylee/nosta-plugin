@@ -8,26 +8,11 @@ import { inflateSync } from "node:zlib";
 import {
   type CoverMotif,
   type CoverRenderResult,
-  computeCrc32,
   renderCover,
   selectCoverMotif,
 } from "./editorial-cover.ts";
+import { parsePngStructure, pngScanlines } from "./png/index.ts";
 
-const PNG_MAGIC = Buffer.from("89504e470d0a1a0a", "hex");
-const PNG_COLOR_CHANNELS: Record<number, number> = {
-  0: 1,
-  2: 3,
-  3: 1,
-  4: 2,
-  6: 4,
-};
-const PNG_ALLOWED_BIT_DEPTHS: Readonly<Record<number, readonly number[]>> = {
-  0: [1, 2, 4, 8, 16],
-  2: [8, 16],
-  3: [1, 2, 4, 8],
-  4: [8, 16],
-  6: [8, 16],
-};
 const BASE64_STRICT_RE = /^[A-Za-z0-9+/]+={0,2}$/;
 const MIN_COVER_BYTES = 1024;
 const EXPECTED_COVER_W = 1200;
@@ -58,6 +43,13 @@ const MULTI_CAMEL_RE = /\b[a-z]+[A-Z][a-z0-9]+[A-Z][A-Za-z0-9]*\b/;
 const SCREAMING_CONST_RE = /\b[A-Z]{2,}(?:_[A-Z0-9]{2,})+\b/;
 const RETIRED_SEAT_CAP_RE =
   /\b(?:up\s+to\s+\d+\s+(?:seats|team\s+members|users)|\d+-seat|\d+\s+seats|\$99\s*\/\s*mo(?:nth)?\s*for\s*\d+\s*(?:seats|team\s+members))\b/i;
+const PRICING_TOPIC_RE =
+  /\b(?:pricing|price|cost|costs|billing|budget|credits?|meter(?:ed|ing)?|spend|per-seat)\b/i;
+const EXACT_UNIT_COST_RE =
+  /\$\d+(?:\.\d+)?\s*(?:usd\s*)?(?:\/\s*|\s+per\s+)(?:vm(?:\s+start)?|sec(?:ond)?|min(?:ute)?|hour|hr|gb(?:-mo)?|gib(?:-day)?|mb|m\b|million|row|req(?:uest)?|call|run|start|day|mo(?:nth)?|yr|year|seat|user|org)\b/i;
+const FLAT_MONTHLY_PRICE_RE =
+  /\$\d+(?:\.\d+)?\s*(?:usd\s*)?(?:\/\s*mo(?:nth)?|per\s+month)\b/i;
+const ZERO_START_FEE_RE = /\$0(?:\.0+)?\s+vm[- ]start\s+fees?\b/i;
 const NESTED_QUANTIFIER_RE = /\([^)]*[+*][^)]*\)[+*{]/;
 const PLACEHOLDER_RELEASE_RE =
   /^(?:none|null|false|n\/a|na|unknown|tbd|unavailable|not\s+available|no\s+releases?|empty|error|\[\]|\{\})$/i;
@@ -122,6 +114,12 @@ const NORMALIZED_FIELDS = [
   "editorial_after",
   "editorial_rule",
   "editorial_cover_motif",
+  "editorial_topic_brief",
+  "editorial_thesis",
+  "editorial_research_notes",
+  "editorial_outline",
+  "editorial_keep_out",
+  "editorial_is_pricing_topic",
   "social_brand_draft",
   "social_founder_draft",
   "demo_artifact_url",
@@ -154,6 +152,14 @@ export const BRIEF_OUTPUT_KEYS: ReadonlySet<string> = new Set([
   "editorial_cover_alt",
   "editorial_cover_sha256",
   "editorial_validation_errors",
+  "editorial_topic_brief",
+  "editorial_thesis",
+  "editorial_research_notes",
+  "editorial_outline",
+  "editorial_keep_out",
+  "editorial_is_pricing_topic",
+  "draft_review_verdict",
+  "draft_review_notes",
   "social_brand_draft",
   "social_founder_draft",
   "social_brand_preview",
@@ -169,6 +175,17 @@ export const BRIEF_OUTPUT_KEYS: ReadonlySet<string> = new Set([
   "sales_subject",
   "sales_copy",
 ]);
+const BRIEF_STAGE_KEYS: ReadonlySet<string> = new Set(
+  "week_date claim_confidence brief_summary brief_executive_summary brief_recommended_moves brief_question_notes brief_hn_notes route_fact_stale diff_marketing_summary editorial_mode editorial_existing_id editorial_expected_revision editorial_slug editorial_topic_brief social_brand_draft social_founder_draft demo_artifact_url sales_target_id sales_recipient sales_score sales_suppressed sales_consent sales_cooldown_active sales_subject sales_copy".split(
+    " ",
+  ),
+);
+const EDITORIAL_STAGE_KEYS: ReadonlySet<string> = new Set(
+  "editorial_mode editorial_existing_id editorial_expected_revision editorial_title editorial_slug editorial_section editorial_thesis editorial_outline editorial_keep_out editorial_summary editorial_body editorial_before editorial_after editorial_rule editorial_cover_motif social_brand_draft social_founder_draft demo_artifact_url".split(
+    " ",
+  ),
+);
+type GuardStage = "all" | "brief" | "editorial" | "draft_review";
 
 type BriefValues = Record<string, string>;
 
@@ -209,6 +226,7 @@ type CopyCheckInput = {
   docsUrl: string;
   extraMatchers: ReadonlyArray<(text: string) => boolean>;
   docsRootText?: string;
+  forbidUnitCosts?: boolean;
 };
 
 type ReleaseEvalContext = {
@@ -260,14 +278,25 @@ function readField(values: BriefValues, key: string): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-function filterAllowedOutputs(rawOutValues: BriefValues): BriefValues {
+function filterAllowedOutputs(
+  rawOutValues: BriefValues,
+  allowedKeys: ReadonlySet<string> = BRIEF_OUTPUT_KEYS,
+): BriefValues {
   const outValues: BriefValues = {};
   for (const [key, value] of Object.entries(rawOutValues)) {
-    if (BRIEF_OUTPUT_KEYS.has(key) && typeof value === "string") {
+    if (allowedKeys.has(key) && typeof value === "string") {
       outValues[key] = value;
     }
   }
   return outValues;
+}
+
+function resolveGuardStage(inValues: BriefValues): GuardStage {
+  const raw = readField(inValues, "guard_stage");
+  if (raw === "brief" || raw === "editorial" || raw === "draft_review") {
+    return raw;
+  }
+  return "all";
 }
 
 function normalizeOutFields(outValues: BriefValues): void {
@@ -564,9 +593,89 @@ function collectMarkdownLinks(outValues: BriefValues): MarkdownLinkAudit {
   return { inlineHrefs, allHrefs };
 }
 
+function extractLinkedArticleSlug(input: {
+  href: string;
+  site: ParsedUrlBase;
+  prefixes: readonly string[];
+}): string | null {
+  try {
+    const parsed = new URL(input.href);
+    if (!matchesUrlBase(parsed, input.site)) return null;
+    const relPath = parsed.pathname.slice(input.site.pathPrefix.length);
+    for (const prefix of input.prefixes) {
+      if (!relPath.startsWith(prefix)) continue;
+      const tail = relPath.slice(prefix.length).replace(/\/+$/, "");
+      if (!tail || tail.includes("/")) return null;
+      return tail.replace(/\.md$/i, "").toLowerCase();
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function buildUnpublishedSlugMap(
+  inventory: readonly InventoryItem[],
+): Map<string, string> {
+  const publishedSlugs = new Set<string>();
+  const unpublishedBySlug = new Map<string, string>();
+  for (const item of inventory) {
+    const slug = (item.slug ?? "").trim().toLowerCase();
+    if (!slug) continue;
+    const status = (item.status ?? "").trim().toLowerCase();
+    if (status === "published") publishedSlugs.add(slug);
+    else unpublishedBySlug.set(slug, status || "unpublished");
+  }
+  for (const slug of publishedSlugs) unpublishedBySlug.delete(slug);
+  return unpublishedBySlug;
+}
+
+function checkPublishedInventoryLinks(input: {
+  allHrefs: readonly string[];
+  inValues: BriefValues;
+  outValues: BriefValues;
+  scope: LinkScopeConfig;
+  inventory: readonly InventoryItem[];
+}): string[] {
+  const site = input.scope.site;
+  if (!site) return [];
+  const unpublishedBySlug = buildUnpublishedSlugMap(input.inventory);
+  const pathPrefix = readField(input.inValues, "editorial_path_prefix").replace(
+    /\/+$/,
+    "",
+  );
+  const prefixes = [
+    "/answers/",
+    "/blog/",
+    "/compare/",
+    ...(pathPrefix.startsWith("/") ? [`${pathPrefix}/`] : []),
+  ];
+  const ownSlug = readField(input.outValues, "editorial_slug").toLowerCase();
+  const isNewDraft =
+    readField(input.outValues, "editorial_mode") !== "refresh_existing";
+  const errors: string[] = [];
+  const seenSlugs = new Set<string>();
+  for (const href of input.allHrefs) {
+    const slug = extractLinkedArticleSlug({ href, site, prefixes });
+    if (!slug || seenSlugs.has(slug)) continue;
+    seenSlugs.add(slug);
+    if (unpublishedBySlug.has(slug)) {
+      errors.push(
+        `editorial_body links to unpublished editorial_inventory slug "${slug}" (status: ${unpublishedBySlug.get(slug)})`,
+      );
+    } else if (isNewDraft && ownSlug && slug === ownSlug) {
+      errors.push(
+        `editorial_body must not self-link unpublished new_draft slug "${slug}"`,
+      );
+    }
+  }
+  return errors;
+}
+
 function checkBodyLinks(
   outValues: BriefValues,
   scope: LinkScopeConfig,
+  extra?: { inValues: BriefValues; inventory: readonly InventoryItem[] },
 ): string[] {
   const audit = collectMarkdownLinks(outValues);
   const distinctInline = new Set<string>();
@@ -594,6 +703,17 @@ function checkBodyLinks(
   if (outOfScope.length > 0 && (scope.site || scope.docs)) {
     errors.push(
       `editorial_body links must stay within configured site_url/docs_url (rejected ${outOfScope[0]})`,
+    );
+  }
+  if (extra) {
+    errors.push(
+      ...checkPublishedInventoryLinks({
+        allHrefs: audit.allHrefs,
+        inValues: extra.inValues,
+        outValues,
+        scope,
+        inventory: extra.inventory,
+      }),
     );
   }
   return errors;
@@ -713,6 +833,16 @@ function checkCustomerCopy(input: CopyCheckInput): string[] {
   if (extraMatchers.some((fn) => fn(text) || fn(plainText))) {
     errors.push(`${label}: matched banned_copy_patterns`);
   }
+  if (
+    input.forbidUnitCosts &&
+    (matchesAny(EXACT_UNIT_COST_RE) ||
+      matchesAny(FLAT_MONTHLY_PRICE_RE) ||
+      matchesAny(ZERO_START_FEE_RE))
+  ) {
+    errors.push(
+      `${label}: exact unit-cost or pricing figure in non-pricing editorial`,
+    );
+  }
   return errors;
 }
 
@@ -726,6 +856,7 @@ function parseInventoryRevision(item: InventoryItem): number | null {
 function resolveRefreshTuple(
   outValues: BriefValues,
   inventory: readonly InventoryItem[],
+  opts?: { allowMissingSlug?: boolean },
 ): { matched: boolean; errors: string[] } {
   const existingId = readField(outValues, "editorial_existing_id");
   const slug = readField(outValues, "editorial_slug");
@@ -747,7 +878,7 @@ function resolveRefreshTuple(
     };
   }
   const matchSlug = typeof match.slug === "string" ? match.slug.trim() : "";
-  if (!matchSlug || matchSlug !== slug) {
+  if (!matchSlug || (slug ? matchSlug !== slug : !opts?.allowMissingSlug)) {
     return {
       matched: true,
       errors: ["editorial_slug does not match refresh_existing inventory slug"],
@@ -774,6 +905,7 @@ function resolveRefreshTuple(
   outValues.editorial_mode = "refresh_existing";
   outValues.editorial_existing_id = match.id ?? existingId;
   outValues.editorial_expected_revision = String(rev);
+  if (opts?.allowMissingSlug) outValues.editorial_slug = matchSlug;
   return { matched: true, errors: [] };
 }
 
@@ -868,17 +1000,49 @@ function checkEditorialStructure(outValues: BriefValues): string[] {
   return [...errors, ...checkEditorialTriplet(outValues)];
 }
 
-function validateEditorialFields(ctx: SocialGuardContext): string[] {
-  const { inValues, outValues, extraMatchers } = ctx;
+function isPricingEditorialTopic(input: {
+  inValues: BriefValues;
+  outValues: BriefValues;
+  stage: GuardStage;
+}): boolean {
+  if (readField(input.inValues, "editorial_is_pricing_topic") === "true") {
+    return true;
+  }
+  if (
+    input.stage === "all" &&
+    readField(input.outValues, "editorial_is_pricing_topic") === "true"
+  ) {
+    return true;
+  }
+  const title = readField(input.outValues, "editorial_title");
+  const slug = readField(input.outValues, "editorial_slug").replace(/-/g, " ");
+  return PRICING_TOPIC_RE.test(title) || PRICING_TOPIC_RE.test(slug);
+}
+
+function validateEditorialFields(
+  ctx: SocialGuardContext & { stage?: GuardStage },
+): string[] {
+  const { inValues, outValues, extraMatchers, stage = "all" } = ctx;
   const docsUrl = readField(inValues, "docs_url");
   const inventory = parseInventory(inValues);
   const scope = resolveLinkScope(inValues);
   const errors = [
     ...checkEditorialStructure(outValues),
-    ...checkBodyLinks(outValues, scope),
+    ...checkBodyLinks(outValues, scope, {
+      inValues,
+      inventory: inventory.items,
+    }),
     ...checkEditorialInventory(outValues, inventory),
   ];
   const slug = readField(outValues, "editorial_slug");
+  const pricingTopic = isPricingEditorialTopic({ inValues, outValues, stage });
+  const proseLabels = new Set([
+    "editorial_summary",
+    "editorial_body",
+    "editorial_before",
+    "editorial_after",
+    "editorial_rule",
+  ]);
   const fields: ReadonlyArray<readonly [string, string]> = [
     ["editorial_title", readField(outValues, "editorial_title")],
     ["editorial_slug", slug ? `${slug} ${slug.replace(/-/g, " ")}` : ""],
@@ -897,6 +1061,7 @@ function validateEditorialFields(ctx: SocialGuardContext): string[] {
         text,
         docsUrl,
         extraMatchers,
+        forbidUnitCosts: !pricingTopic && proseLabels.has(label),
         ...(label === "editorial_body" ? { docsRootText: bodyVisible } : {}),
       }),
     );
@@ -1240,173 +1405,29 @@ function validateSocialDraft(
   return errors;
 }
 
-type CoverPngScan = {
-  bitDepth: number;
-  colorType: number;
-  seenIhdr: boolean;
-  seenPlte: boolean;
-  endedIdat: boolean;
-  seenIend: boolean;
-  idats: Buffer[];
-};
-
-const PNG_TYPE_ASCII_RE = /^[A-Za-z]{4}$/;
-
-function parseCoverIhdr(
-  raw: Buffer,
-  dataStart: number,
-  state: CoverPngScan,
-): boolean {
-  if (
-    raw.readUInt32BE(dataStart) !== EXPECTED_COVER_W ||
-    raw.readUInt32BE(dataStart + 4) !== EXPECTED_COVER_H
-  ) {
-    return false;
-  }
-  const bitDepth = raw[dataStart + 8]!;
-  const colorType = raw[dataStart + 9]!;
-  const allowedDepths = PNG_ALLOWED_BIT_DEPTHS[colorType];
-  const valid =
-    allowedDepths !== undefined &&
-    allowedDepths.includes(bitDepth) &&
-    raw[dataStart + 10] === 0 &&
-    raw[dataStart + 11] === 0 &&
-    raw[dataStart + 12] === 0;
-  if (!valid) return false;
-  state.bitDepth = bitDepth;
-  state.colorType = colorType;
-  state.seenIhdr = true;
-  return true;
-}
-
-function scanCoverPostIhdrChunk(
-  input: {
-    raw: Buffer;
-    type: string;
-    firstTypeByte: number;
-    dataStart: number;
-    dataEnd: number;
-    len: number;
-  },
-  state: CoverPngScan,
-): boolean {
-  const { raw, type, firstTypeByte, dataStart, dataEnd, len } = input;
-  if (type === "IHDR") return false;
-  if (type === "PLTE") {
-    if (
-      state.seenPlte ||
-      state.idats.length > 0 ||
-      state.colorType === 0 ||
-      state.colorType === 4 ||
-      len === 0 ||
-      len % 3 !== 0 ||
-      len > 768
-    ) {
-      return false;
-    }
-    if (state.colorType === 3 && len / 3 > 1 << state.bitDepth) return false;
-    state.seenPlte = true;
-    return true;
-  }
-  if (type === "IDAT") {
-    if (state.endedIdat) return false;
-    state.idats.push(raw.subarray(dataStart, dataEnd));
-    return true;
-  }
-  if (state.idats.length > 0) state.endedIdat = true;
-  if (type === "IEND") {
-    if (len !== 0) return false;
-    state.seenIend = true;
-    return true;
-  }
-  return (firstTypeByte & 0x20) !== 0;
-}
-
-function scanCoverChunk(
-  raw: Buffer,
-  off: number,
-  state: CoverPngScan,
-): number | null {
-  if (state.seenIend || off + 12 > raw.byteLength) return null;
-  const len = raw.readUInt32BE(off);
-  const dataStart = off + 8;
-  const dataEnd = dataStart + len;
-  if (dataEnd + 4 > raw.byteLength) return null;
-  const b0 = raw[off + 4]!;
-  const type = raw.subarray(off + 4, dataStart).toString("latin1");
-  if (!PNG_TYPE_ASCII_RE.test(type)) {
-    return null;
-  }
-  if (
-    computeCrc32(raw.subarray(off + 4, dataEnd)) !== raw.readUInt32BE(dataEnd)
-  ) {
-    return null;
-  }
-  if (!state.seenIhdr) {
-    return type === "IHDR" &&
-      len === 13 &&
-      parseCoverIhdr(raw, dataStart, state)
-      ? dataEnd + 4
-      : null;
-  }
-  return scanCoverPostIhdrChunk(
-    { raw, type, firstTypeByte: b0, dataStart, dataEnd, len },
-    state,
-  )
-    ? dataEnd + 4
-    : null;
-}
-
 function verifyCoverPngBytes(rendered: CoverRenderResult): Buffer | null {
   const clean = rendered.cover.trim();
   if (!clean || !BASE64_STRICT_RE.test(clean) || clean.length % 4 !== 0) {
     return null;
   }
   const raw = Buffer.from(clean, "base64");
-  if (
-    raw.toString("base64") !== clean ||
-    raw.byteLength < MIN_COVER_BYTES ||
-    !raw.subarray(0, 8).equals(PNG_MAGIC)
-  ) {
+  if (raw.toString("base64") !== clean || raw.byteLength < MIN_COVER_BYTES) {
     return null;
   }
-  const state: CoverPngScan = {
-    bitDepth: 0,
-    colorType: -1,
-    seenIhdr: false,
-    seenPlte: false,
-    endedIdat: false,
-    seenIend: false,
-    idats: [],
-  };
-  let off = 8;
-  while (off < raw.byteLength) {
-    const next = scanCoverChunk(raw, off, state);
-    if (next === null) return null;
-    off = next;
-  }
-  if (!state.seenIhdr || !state.seenIend || state.idats.length === 0) {
-    return null;
-  }
-  if (state.colorType === 3 && !state.seenPlte) return null;
-  const stride =
-    1 +
-    Math.ceil(
-      (EXPECTED_COVER_W *
-        PNG_COLOR_CHANNELS[state.colorType]! *
-        state.bitDepth) /
-        8,
-    );
-  const expectedBytes = EXPECTED_COVER_H * stride;
+  const parsed = parsePngStructure(raw, {
+    width: EXPECTED_COVER_W,
+    height: EXPECTED_COVER_H,
+  });
+  if (!parsed) return null;
   try {
-    const inflated = inflateSync(Buffer.concat(state.idats), {
-      maxOutputLength: expectedBytes + 1,
-    });
-    if (inflated.byteLength !== expectedBytes) return null;
-    for (let y = 0; y < EXPECTED_COVER_H; y += 1) {
-      if (inflated[y * stride]! > 4) return null;
-    }
-    return raw;
+    const inflated = inflateSync(
+      Buffer.concat(parsed.idats, parsed.idatBytes),
+      {
+        maxOutputLength: parsed.expectedScanlines + 1,
+      },
+    );
+    const scanlines = pngScanlines(parsed);
+    return scanlines.accept(inflated) && scanlines.complete() ? raw : null;
   } catch {
     return null;
   }
@@ -1565,11 +1586,210 @@ function applySocialGuard(ctx: SocialGuardContext): void {
   outValues.social_validation_errors = errors.join("; ").slice(0, 500);
 }
 
-export function validateAndEnrichBrief(input: GuardInput): BriefValues {
-  const outValues = filterAllowedOutputs(input.outValues);
+function clearSocialValues(outValues: BriefValues): void {
+  outValues.social_brand_draft = "";
+  outValues.social_founder_draft = "";
+  outValues.social_brand_preview = "";
+  outValues.social_founder_preview = "";
+}
+
+function preserveRefreshTarget(
+  inValues: BriefValues,
+  outValues: BriefValues,
+): void {
+  const mode = readField(inValues, "editorial_mode");
+  if (mode === "refresh_existing") {
+    outValues.editorial_mode = "refresh_existing";
+    outValues.editorial_existing_id = readField(
+      inValues,
+      "editorial_existing_id",
+    );
+    outValues.editorial_expected_revision = readField(
+      inValues,
+      "editorial_expected_revision",
+    );
+    return;
+  }
+  outValues.editorial_mode = mode === "skip" ? "skip" : "new_draft";
+  outValues.editorial_existing_id = "";
+  outValues.editorial_expected_revision = "";
+}
+
+function normalizeBriefEditorialMode(input: {
+  inValues: BriefValues;
+  outValues: BriefValues;
+  errors: string[];
+}): void {
+  const { inValues, outValues, errors } = input;
+  const requested = readField(outValues, "editorial_mode");
+  if (requested === "skip") {
+    Object.assign(outValues, {
+      editorial_mode: "skip",
+      editorial_existing_id: "",
+      editorial_expected_revision: "",
+      editorial_slug: "",
+      editorial_topic_brief: "",
+    });
+    return;
+  }
+  if (requested === "refresh_existing") {
+    const parsed = parseInventory(inValues);
+    if (parsed.malformed) {
+      errors.push(
+        parsed.reason ?? "editorial_inventory must be a valid JSON array",
+      );
+    } else {
+      errors.push(
+        ...resolveRefreshTuple(outValues, parsed.items, {
+          allowMissingSlug: true,
+        }).errors,
+      );
+    }
+  } else {
+    Object.assign(outValues, {
+      editorial_mode: "new_draft",
+      editorial_existing_id: "",
+      editorial_expected_revision: "",
+    });
+  }
+  if (
+    outValues.editorial_mode !== "skip" &&
+    !readField(outValues, "editorial_topic_brief")
+  ) {
+    errors.push(
+      "editorial_topic_brief is required when editorial_mode is not skip",
+    );
+  }
+}
+
+function applyBriefStageGuard(input: {
+  inValues: BriefValues;
+  rawOutValues: BriefValues;
+  bannedConfig: ParsedBannedConfig;
+}): BriefValues {
+  const outValues = filterAllowedOutputs(input.rawOutValues, BRIEF_STAGE_KEYS);
   normalizeOutFields(outValues);
+  outValues.editorial_validated = "false";
+  clearCoverValues(outValues);
+  const errors: string[] = [...input.bannedConfig.errors];
+  normalizeBriefEditorialMode({ inValues: input.inValues, outValues, errors });
+  if (errors.length > 0) {
+    Object.assign(outValues, {
+      editorial_mode: "skip",
+      editorial_existing_id: "",
+      editorial_expected_revision: "",
+      editorial_topic_brief: "",
+      editorial_validation_errors: errors.join("; ").slice(0, 500),
+    });
+  } else {
+    outValues.editorial_validation_errors = "";
+  }
+  if (outValues.editorial_mode === "skip") {
+    applySocialGuard({
+      inValues: input.inValues,
+      outValues,
+      extraMatchers: input.bannedConfig.matchers,
+      bannedConfigErrors: input.bannedConfig.errors,
+    });
+  } else {
+    clearSocialValues(outValues);
+    outValues.social_validation_errors = "";
+  }
+  return outValues;
+}
+
+function applyDraftReviewStageGuard(input: {
+  inValues: BriefValues;
+  rawOutValues: BriefValues;
+}): BriefValues {
+  const rawVerdict = readField(
+    input.rawOutValues,
+    "draft_review_verdict",
+  ).toLowerCase();
+  const verdict =
+    rawVerdict === "approved" &&
+    readField(input.inValues, "editorial_validated") === "true"
+      ? "approved"
+      : "changes_requested";
+  return {
+    draft_review_verdict: verdict,
+    draft_review_notes: readField(
+      input.rawOutValues,
+      "draft_review_notes",
+    ).slice(0, 4000),
+  };
+}
+
+function applyEditorialStageGuard(input: {
+  inValues: BriefValues;
+  rawOutValues: BriefValues;
+  bannedConfig: ParsedBannedConfig;
+  renderCoverFn: (motif: CoverMotif) => CoverRenderResult;
+}): BriefValues {
+  const outValues = filterAllowedOutputs(
+    input.rawOutValues,
+    EDITORIAL_STAGE_KEYS,
+  );
+  normalizeOutFields(outValues);
+  const errors = [
+    ...input.bannedConfig.errors,
+    ...validateEditorialFields({
+      inValues: input.inValues,
+      outValues,
+      extraMatchers: input.bannedConfig.matchers,
+      stage: "editorial",
+    }),
+  ];
+  if (errors.length === 0) {
+    errors.push(...attachVerifiedCover(outValues, input.renderCoverFn));
+  }
+  if (errors.length > 0) {
+    outValues.editorial_validated = "false";
+    outValues.editorial_validation_errors = errors.join("; ").slice(0, 500);
+    clearCoverValues(outValues);
+    clearSocialValues(outValues);
+    outValues.social_validation_errors = "";
+    preserveRefreshTarget(input.inValues, outValues);
+    return outValues;
+  }
+  outValues.editorial_validated = "true";
+  outValues.editorial_validation_errors = "";
+  applySocialGuard({
+    inValues: input.inValues,
+    outValues,
+    extraMatchers: input.bannedConfig.matchers,
+    bannedConfigErrors: input.bannedConfig.errors,
+  });
+  return outValues;
+}
+
+export function validateAndEnrichBrief(input: GuardInput): BriefValues {
+  const stage = resolveGuardStage(input.inValues);
+  if (stage === "draft_review") {
+    return applyDraftReviewStageGuard({
+      inValues: input.inValues,
+      rawOutValues: input.outValues,
+    });
+  }
   const bannedConfig = parseExtraBannedMatchers(input.inValues);
   const renderCoverFn = input.renderCoverFn ?? renderCover;
+  if (stage === "brief") {
+    return applyBriefStageGuard({
+      inValues: input.inValues,
+      rawOutValues: input.outValues,
+      bannedConfig,
+    });
+  }
+  if (stage === "editorial") {
+    return applyEditorialStageGuard({
+      inValues: input.inValues,
+      rawOutValues: input.outValues,
+      bannedConfig,
+      renderCoverFn,
+    });
+  }
+  const outValues = filterAllowedOutputs(input.outValues);
+  normalizeOutFields(outValues);
   applyEditorialGuard({
     inValues: input.inValues,
     outValues,

@@ -1,0 +1,409 @@
+name: update_lead_stage
+version: 1
+workspace: growth
+description: Stage 3 $0-VM operator & tracking transition flow (RESOLVE_CONTACT, LOG_MANUAL_TOUCH, LOG_REPLY, BOOK_DEMO, MARK_LOST, SUPPRESS, RECONCILE_SENT, RECONCILE_NOT_SENT, RECONCILE_FOLLOWUP_NOT_SENT) enforcing CRM auto-stop invariants via upsert_crm_lead.
+defaults:
+  where: cloud
+values:
+  growth_db_id: ""
+  growth_db_name: "growth"
+  growth_artifact_id: "art_growth_os"
+  growth_artifact_url: "https://app.nosta.dev/artifacts/item/art_growth_os"
+  sales_target_id: ""
+  lead_event: ""
+  new_recipient: ""
+  new_consent: ""
+  new_contact_provenance: "operator_verified"
+  reconcile_message_id: ""
+  week_date: ""
+steps:
+  - id: guard_update_target_id
+    kind: choose
+    value: sales_target_id
+    cases:
+      "":
+        - id: end_update_missing_lead_id
+          kind: end
+          state: skipped_missing_lead_id
+    default:
+      - id: guard_update_event
+        kind: choose
+        value: lead_event
+        cases:
+          "":
+            - id: end_update_missing_event
+              kind: end
+              state: skipped_missing_event
+        default: []
+  - id: resolve_update_week_date
+    kind: choose
+    value: week_date
+    cases:
+      "":
+        - id: default_update_week_date
+          kind: call
+          call: values.set
+          args:
+            values:
+              week_date: "{today_utc}"
+    default: []
+  - id: load_lead_for_transition
+    kind: call
+    call: artifacts.db_op
+    retries: 1
+    args:
+      artifactId: "{growth_artifact_id}"
+      op: get
+      path: "crm/leads/{sales_target_id}"
+    outputs:
+      cur_lead_id: result.record.data.leadId
+      cur_state: result.record.data.state
+      cur_recipient: result.record.data.recipient
+      cur_score: result.record.data.score
+      cur_copy_hash: result.record.data.copyHash
+      cur_subject: result.record.data.subject
+      cur_message_id: result.record.data.messageId
+      cur_suppressed: result.record.data.suppressed
+      cur_consent: result.record.data.consent
+      cur_cooldown_active: result.record.data.cooldownActive
+      cur_source: result.record.data.source
+      cur_icp_lane: result.record.data.icpLane
+      cur_company: result.record.data.company
+      cur_domain: result.record.data.domain
+      cur_contact_name: result.record.data.contactName
+      cur_contact_provenance: result.record.data.contactProvenance
+      cur_followup_count: result.record.data.followupCount
+      cur_next_action_at: result.record.data.nextActionAt
+      cur_initial_sent_at: result.record.data.initialSentAt
+      cur_last_sent_at: result.record.data.lastSentAt
+      cur_pitch_artifact_id: result.record.data.pitchArtifactId
+      cur_pitch_share_url: result.record.data.pitchShareUrl
+      cur_pitch_share_token: result.record.data.pitchShareToken
+      cur_pitch_html_sha256: result.record.data.pitchHtmlSha256
+  - id: guard_existing_lead_loaded
+    kind: choose
+    value: cur_lead_id
+    cases:
+      "":
+        - id: end_lead_not_found
+          kind: end
+          state: lead_not_found
+    default: []
+  - id: seed_crm_upsert_from_loaded
+    kind: call
+    call: values.set
+    args:
+      values:
+        crm_patch_mode: "stage3"
+        crm_lead_id: "{sales_target_id}"
+        crm_recipient: "{cur_recipient}"
+        crm_state: "{cur_state}"
+        crm_score: "{cur_score}"
+        crm_copy_hash: "{cur_copy_hash}"
+        crm_subject: "{cur_subject}"
+        crm_message_id: "{cur_message_id}"
+        crm_suppressed: "{cur_suppressed}"
+        crm_consent: "{cur_consent}"
+        crm_cooldown_active: "{cur_cooldown_active}"
+        crm_week_date: "{week_date}"
+        crm_source: "{cur_source}"
+        crm_icp_lane: "{cur_icp_lane}"
+        crm_company: "{cur_company}"
+        crm_domain: "{cur_domain}"
+        crm_contact_name: "{cur_contact_name}"
+        crm_contact_provenance: "{cur_contact_provenance}"
+        crm_followup_count: "{cur_followup_count}"
+        crm_next_action_at: "{cur_next_action_at}"
+        crm_initial_sent_at: "{cur_initial_sent_at}"
+        crm_last_sent_at: "{cur_last_sent_at}"
+        crm_pitch_artifact_id: "{cur_pitch_artifact_id}"
+        crm_pitch_share_url: "{cur_pitch_share_url}"
+        crm_pitch_share_token: "{cur_pitch_share_token}"
+        crm_pitch_html_sha256: "{cur_pitch_html_sha256}"
+  - id: guard_suppressed_terminal
+    kind: choose
+    value: cur_state
+    cases:
+      "suppressed":
+        - id: end_already_suppressed
+          kind: end
+          state: suppressed
+    default: []
+  - id: apply_lead_event
+    kind: choose
+    value: lead_event
+    cases:
+      "SUPPRESS":
+        - id: apply_suppress
+          kind: call
+          call: values.set
+          args:
+            values:
+              crm_state: "suppressed"
+              crm_suppressed: "true"
+              crm_consent: "false"
+              crm_next_action_at: ""
+      "RESOLVE_CONTACT":
+        - id: guard_resolve_recipient
+          kind: choose
+          value: new_recipient
+          cases:
+            "":
+              - id: end_missing_new_recipient
+                kind: end
+                state: invalid_transition
+          default:
+            - id: apply_resolve_contact
+              kind: call
+              call: values.set
+              args:
+                values:
+                  crm_recipient: "{new_recipient}"
+                  crm_contact_provenance: "{new_contact_provenance}"
+            - id: maybe_set_resolve_consent
+              kind: choose
+              value: new_consent
+              cases:
+                "true":
+                  - id: set_resolve_consent_true
+                    kind: call
+                    call: values.set
+                    args:
+                      values:
+                        crm_consent: "true"
+                "false":
+                  - id: set_resolve_consent_false
+                    kind: call
+                    call: values.set
+                    args:
+                      values:
+                        crm_consent: "false"
+              default: []
+      "LOG_MANUAL_TOUCH":
+        - id: guard_manual_touch_state
+          kind: choose
+          value: cur_state
+          cases:
+            "qualified": []
+            "pitch_drafted": []
+            "outreach_drafted": []
+            "contacted": []
+          default:
+            - id: end_invalid_manual_touch
+              kind: end
+              state: invalid_transition
+        - id: apply_manual_touch
+          kind: call
+          call: values.set
+          args:
+            values:
+              crm_state: "contacted"
+              crm_last_sent_at: "{today_utc}"
+            offsetTime:
+              crm_next_action_at:
+                offsetMinutes: 7200
+        - id: maybe_set_manual_initial_sent
+          kind: choose
+          value: cur_initial_sent_at
+          cases:
+            "":
+              - id: set_manual_initial_sent
+                kind: call
+                call: values.set
+                args:
+                  values:
+                    crm_initial_sent_at: "{today_utc}"
+          default: []
+      "LOG_REPLY":
+        - id: guard_log_reply_state
+          kind: choose
+          value: cur_state
+          cases:
+            "qualified": []
+            "pitch_drafted": []
+            "outreach_drafted": []
+            "contacted": []
+          default:
+            - id: end_invalid_log_reply
+              kind: end
+              state: invalid_transition
+        - id: apply_log_reply
+          kind: call
+          call: values.set
+          args:
+            values:
+              crm_state: "replied"
+              crm_next_action_at: ""
+      "BOOK_DEMO":
+        - id: guard_book_demo_state
+          kind: choose
+          value: cur_state
+          cases:
+            "qualified": []
+            "pitch_drafted": []
+            "contacted": []
+            "replied": []
+          default:
+            - id: end_invalid_book_demo
+              kind: end
+              state: invalid_transition
+        - id: apply_book_demo
+          kind: call
+          call: values.set
+          args:
+            values:
+              crm_state: "demo_booked"
+              crm_next_action_at: ""
+      "MARK_LOST":
+        - id: guard_mark_lost_state
+          kind: choose
+          value: cur_state
+          cases:
+            "qualified": []
+            "pitch_drafted": []
+            "pitch_rejected": []
+            "outreach_drafted": []
+            "contacted": []
+            "replied": []
+            "demo_booked": []
+            "trial_active": []
+          default:
+            - id: end_invalid_mark_lost
+              kind: end
+              state: invalid_transition
+        - id: apply_mark_lost
+          kind: call
+          call: values.set
+          args:
+            values:
+              crm_state: "lost"
+              crm_next_action_at: ""
+      "RECONCILE_SENT":
+        - id: guard_reconcile_sent
+          kind: choose
+          value: cur_state
+          cases:
+            "dispatch_ambiguous": []
+          default:
+            - id: end_invalid_reconcile_sent
+              kind: end
+              state: invalid_transition
+        - id: apply_reconcile_sent_by_touch
+          kind: choose
+          value: cur_initial_sent_at
+          cases:
+            "":
+              - id: apply_reconcile_sent_initial
+                kind: call
+                call: values.set
+                args:
+                  values:
+                    crm_state: "contacted"
+                    crm_message_id: "{reconcile_message_id}"
+                    crm_initial_sent_at: "{today_utc}"
+                    crm_last_sent_at: "{today_utc}"
+                    crm_followup_count: "0"
+                  offsetTime:
+                    crm_next_action_at:
+                      offsetMinutes: 7200
+          default:
+            - id: apply_reconcile_sent_followup
+              kind: choose
+              value: cur_followup_count
+              cases:
+                "0":
+                  - id: apply_reconcile_sent_fu1
+                    kind: call
+                    call: values.set
+                    args:
+                      values:
+                        crm_state: "contacted"
+                        crm_message_id: "{reconcile_message_id}"
+                        crm_last_sent_at: "{today_utc}"
+                        crm_followup_count: "1"
+                      offsetTime:
+                        crm_next_action_at:
+                          offsetMinutes: 10080
+              default:
+                - id: apply_reconcile_sent_fu2_cap
+                  kind: call
+                  call: values.set
+                  args:
+                    values:
+                      crm_state: "contacted"
+                      crm_message_id: "{reconcile_message_id}"
+                      crm_last_sent_at: "{today_utc}"
+                      crm_followup_count: "2"
+                      crm_next_action_at: ""
+      "RECONCILE_FOLLOWUP_NOT_SENT":
+        - id: guard_reconcile_followup_not_sent
+          kind: choose
+          value: cur_state
+          cases:
+            "dispatch_ambiguous": []
+          default:
+            - id: end_invalid_reconcile_followup
+              kind: end
+              state: invalid_transition
+        - id: apply_reconcile_followup_not_sent
+          kind: call
+          call: values.set
+          args:
+            values:
+              crm_state: "contacted"
+              crm_copy_hash: ""
+              crm_next_action_at: ""
+      "RECONCILE_NOT_SENT":
+        - id: guard_reconcile_not_sent
+          kind: choose
+          value: cur_state
+          cases:
+            "dispatch_ambiguous": []
+          default:
+            - id: end_invalid_reconcile_not_sent
+              kind: end
+              state: invalid_transition
+        - id: choose_reconcile_target
+          kind: choose
+          value: cur_initial_sent_at
+          cases:
+            "":
+              - id: choose_reconcile_pitch_or_qualified
+                kind: choose
+                value: cur_pitch_artifact_id
+                cases:
+                  "":
+                    - id: set_reconcile_qualified
+                      kind: call
+                      call: values.set
+                      args:
+                        values:
+                          crm_state: "qualified"
+                          crm_copy_hash: ""
+                          crm_next_action_at: ""
+                default:
+                  - id: set_reconcile_pitch_drafted
+                    kind: call
+                    call: values.set
+                    args:
+                      values:
+                        crm_state: "pitch_drafted"
+                        crm_copy_hash: ""
+                        crm_next_action_at: ""
+          default:
+            - id: set_reconcile_contacted_fallback
+              kind: call
+              call: values.set
+              args:
+                values:
+                  crm_state: "contacted"
+                  crm_copy_hash: ""
+                  crm_next_action_at: ""
+    default:
+      - id: end_unknown_lead_event
+        kind: end
+        state: invalid_transition
+  - id: persist_updated_lead_stage
+    kind: flow
+    name: upsert_crm_lead
+    workspace: growth

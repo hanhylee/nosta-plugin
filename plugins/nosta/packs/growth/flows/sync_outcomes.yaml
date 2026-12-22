@@ -105,20 +105,6 @@ steps:
               o_score: "100"
               o_status: "verified"
               o_known: "true"
-              outcomes_payload_json:
-                schema: growth.outcomes/v1
-                runId: "{pulse_run_id}"
-                date: "{pulse_date}"
-                collectionConfidence: "{c_score}"
-                outcomeConfidence: 100
-                outcomeKnown: true
-                status: verified
-                plgActiveOrgs: "{plg_total_orgs}"
-                plgNewUsers7d: "{plg_new_users_7d}"
-                plgPaidOrgs: "{plg_paid_orgs}"
-                plgLatestEvent: "{plg_summary}"
-                gscClicks: "{gsc_summary}"
-                gscImpressions: "{gsc_ref}"
       "11:false":
         - id: outcomes_verified_org
           kind: call
@@ -128,20 +114,6 @@ steps:
               o_score: "100"
               o_status: "verified"
               o_known: "true"
-              outcomes_payload_json:
-                schema: growth.outcomes/v1
-                runId: "{pulse_run_id}"
-                date: "{pulse_date}"
-                collectionConfidence: "{c_score}"
-                outcomeConfidence: 100
-                outcomeKnown: true
-                status: verified
-                plgActiveOrgs: null
-                plgNewUsers7d: null
-                plgPaidOrgs: null
-                plgLatestEvent: "{plg_summary}"
-                gscClicks: "{gsc_summary}"
-                gscImpressions: "{gsc_ref}"
       "10:true":
         - id: outcomes_partial_plg_platform
           kind: call
@@ -151,20 +123,6 @@ steps:
               o_score: "60"
               o_status: "partial_plg_only"
               o_known: "true"
-              outcomes_payload_json:
-                schema: growth.outcomes/v1
-                runId: "{pulse_run_id}"
-                date: "{pulse_date}"
-                collectionConfidence: "{c_score}"
-                outcomeConfidence: 60
-                outcomeKnown: true
-                status: partial_plg_only
-                plgActiveOrgs: "{plg_total_orgs}"
-                plgNewUsers7d: "{plg_new_users_7d}"
-                plgPaidOrgs: "{plg_paid_orgs}"
-                plgLatestEvent: "{plg_summary}"
-                gscClicks: "{gsc_summary}"
-                gscImpressions: "{gsc_ref}"
       "10:false":
         - id: outcomes_partial_plg_org
           kind: call
@@ -174,20 +132,6 @@ steps:
               o_score: "60"
               o_status: "partial_plg_only"
               o_known: "true"
-              outcomes_payload_json:
-                schema: growth.outcomes/v1
-                runId: "{pulse_run_id}"
-                date: "{pulse_date}"
-                collectionConfidence: "{c_score}"
-                outcomeConfidence: 60
-                outcomeKnown: true
-                status: partial_plg_only
-                plgActiveOrgs: null
-                plgNewUsers7d: null
-                plgPaidOrgs: null
-                plgLatestEvent: "{plg_summary}"
-                gscClicks: "{gsc_summary}"
-                gscImpressions: "{gsc_ref}"
       "01:false":
         - id: outcomes_partial_gsc
           kind: call
@@ -197,20 +141,6 @@ steps:
               o_score: "40"
               o_status: "partial_gsc_only"
               o_known: "true"
-              outcomes_payload_json:
-                schema: growth.outcomes/v1
-                runId: "{pulse_run_id}"
-                date: "{pulse_date}"
-                collectionConfidence: "{c_score}"
-                outcomeConfidence: 40
-                outcomeKnown: true
-                status: partial_gsc_only
-                plgActiveOrgs: null
-                plgNewUsers7d: null
-                plgPaidOrgs: null
-                plgLatestEvent: "{plg_summary}"
-                gscClicks: "{gsc_summary}"
-                gscImpressions: "{gsc_ref}"
     default:
       - id: outcomes_unknown
         kind: call
@@ -220,20 +150,6 @@ steps:
             o_score: "null"
             o_status: "unknown"
             o_known: "false"
-            outcomes_payload_json:
-              schema: growth.outcomes/v1
-              runId: "{pulse_run_id}"
-              date: "{pulse_date}"
-              collectionConfidence: "{c_score}"
-              outcomeConfidence: null
-              outcomeKnown: false
-              status: unknown
-              plgActiveOrgs: null
-              plgNewUsers7d: null
-              plgPaidOrgs: null
-              plgLatestEvent: "{plg_summary}"
-              gscClicks: "{gsc_summary}"
-              gscImpressions: "{gsc_ref}"
   - id: read_existing_outcomes
     kind: call
     call: storage.databases_query
@@ -241,36 +157,177 @@ steps:
     args:
       id: "{growth_db_id}"
       name: "{growth_db_name}"
+      tableName: outcomes
       kind: read
-      key: 2
+      key: 1
     outputs:
-      outcomes_existing: payload
-  - id: upsert_outcomes
+      outcomes_existing: row
+  - id: resolve_outcomes_op
     kind: choose
     value: outcomes_existing
     cases:
       "":
-        - id: insert_outcomes
+        - id: set_outcomes_insert
+          kind: call
+          call: values.set
+          args:
+            values:
+              outcomes_op: "insert"
+    default:
+      - id: set_outcomes_update
+        kind: call
+        call: values.set
+        args:
+          values:
+            outcomes_op: "update"
+  - id: upsert_outcomes
+    kind: choose
+    value: outcome_mask
+    cases:
+      "11:true":
+        - id: persist_outcomes_11_true
           kind: call
           call: storage.databases_query
           retries: 0
           args:
             id: "{growth_db_id}"
             name: "{growth_db_name}"
-            kind: insert
-            key: 2
-            payload: "{outcomes_payload_json}"
+            tableName: outcomes
+            kind: "{outcomes_op}"
+            key: 1
+            values:
+              date: "{pulse_date}"
+              run_id: "{pulse_run_id}"
+              collection_confidence: "{c_score}"
+              outcome_confidence: 100
+              outcome_known: true
+              status: verified
+              plg_active_orgs: "{plg_total_orgs}"
+              plg_new_users_7d: "{plg_new_users_7d}"
+              plg_paid_orgs: "{plg_paid_orgs}"
+              plg_latest_event: "{plg_summary}"
+              gsc_clicks: "{gsc_summary}"
+              gsc_impressions: "{gsc_ref}"
+      "11:false":
+        - id: persist_outcomes_11_false
+          kind: call
+          call: storage.databases_query
+          retries: 0
+          args:
+            id: "{growth_db_id}"
+            name: "{growth_db_name}"
+            tableName: outcomes
+            kind: "{outcomes_op}"
+            key: 1
+            values:
+              date: "{pulse_date}"
+              run_id: "{pulse_run_id}"
+              collection_confidence: "{c_score}"
+              outcome_confidence: 100
+              outcome_known: true
+              status: verified
+              plg_active_orgs: null
+              plg_new_users_7d: null
+              plg_paid_orgs: null
+              plg_latest_event: "{plg_summary}"
+              gsc_clicks: "{gsc_summary}"
+              gsc_impressions: "{gsc_ref}"
+      "10:true":
+        - id: persist_outcomes_10_true
+          kind: call
+          call: storage.databases_query
+          retries: 0
+          args:
+            id: "{growth_db_id}"
+            name: "{growth_db_name}"
+            tableName: outcomes
+            kind: "{outcomes_op}"
+            key: 1
+            values:
+              date: "{pulse_date}"
+              run_id: "{pulse_run_id}"
+              collection_confidence: "{c_score}"
+              outcome_confidence: 60
+              outcome_known: true
+              status: partial_plg_only
+              plg_active_orgs: "{plg_total_orgs}"
+              plg_new_users_7d: "{plg_new_users_7d}"
+              plg_paid_orgs: "{plg_paid_orgs}"
+              plg_latest_event: "{plg_summary}"
+              gsc_clicks: null
+              gsc_impressions: null
+      "10:false":
+        - id: persist_outcomes_10_false
+          kind: call
+          call: storage.databases_query
+          retries: 0
+          args:
+            id: "{growth_db_id}"
+            name: "{growth_db_name}"
+            tableName: outcomes
+            kind: "{outcomes_op}"
+            key: 1
+            values:
+              date: "{pulse_date}"
+              run_id: "{pulse_run_id}"
+              collection_confidence: "{c_score}"
+              outcome_confidence: 60
+              outcome_known: true
+              status: partial_plg_only
+              plg_active_orgs: null
+              plg_new_users_7d: null
+              plg_paid_orgs: null
+              plg_latest_event: "{plg_summary}"
+              gsc_clicks: null
+              gsc_impressions: null
+      "01:false":
+        - id: persist_outcomes_01_false
+          kind: call
+          call: storage.databases_query
+          retries: 0
+          args:
+            id: "{growth_db_id}"
+            name: "{growth_db_name}"
+            tableName: outcomes
+            kind: "{outcomes_op}"
+            key: 1
+            values:
+              date: "{pulse_date}"
+              run_id: "{pulse_run_id}"
+              collection_confidence: "{c_score}"
+              outcome_confidence: 40
+              outcome_known: true
+              status: partial_gsc_only
+              plg_active_orgs: null
+              plg_new_users_7d: null
+              plg_paid_orgs: null
+              plg_latest_event: null
+              gsc_clicks: "{gsc_summary}"
+              gsc_impressions: "{gsc_ref}"
     default:
-      - id: update_outcomes
+      - id: persist_outcomes_unknown
         kind: call
         call: storage.databases_query
         retries: 0
         args:
           id: "{growth_db_id}"
           name: "{growth_db_name}"
-          kind: update
-          key: 2
-          payload: "{outcomes_payload_json}"
+          tableName: outcomes
+          kind: "{outcomes_op}"
+          key: 1
+          values:
+            date: "{pulse_date}"
+            run_id: "{pulse_run_id}"
+            collection_confidence: "{c_score}"
+            outcome_confidence: null
+            outcome_known: false
+            status: unknown
+            plg_active_orgs: null
+            plg_new_users_7d: null
+            plg_paid_orgs: null
+            plg_latest_event: null
+            gsc_clicks: null
+            gsc_impressions: null
   - id: mirror_outcomes_artifact_db
     kind: choose
     value: plg_platform_counts_ok

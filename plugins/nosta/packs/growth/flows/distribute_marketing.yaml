@@ -1,7 +1,7 @@
 name: distribute_marketing
 version: 1
 workspace: growth
-description: Stage brand and founder social drafts plus interactive demo prep with an explicit Inbox approval gate before Buffer GraphQL queue dispatch.
+description: Stage brand anchor post (with live editorial URL) and founder quote-RT with an explicit Inbox approval gate before two-step Buffer GraphQL dispatch.
 defaults:
   where: cloud
 guards:
@@ -12,22 +12,32 @@ values:
   week_date: ""
   claim_confidence: "0"
   claim_gate_pass: "false"
+  editorial_validated: "false"
+  editorial_published: "false"
+  editorial_published_url: ""
   brand_social_handle: "@brand"
   founder_social_handle: "@founder"
   social_brand_draft: ""
   social_founder_draft: ""
   social_brand_preview: ""
   social_founder_preview: ""
+  effective_brand_draft: ""
   effective_brand_preview: ""
   effective_founder_preview: ""
   demo_artifact_url: ""
   buffer_brand_channel_id: ""
   buffer_founder_channel_id: ""
+  founder_dispatch_mode: "customScheduled"
+  founder_due_at: ""
   brand_post_id: ""
+  brand_post_status: ""
+  brand_external_link: ""
+  brand_tweet_id: ""
   founder_post_id: ""
   brand_dispatch_status: "pending"
   founder_dispatch_status: "pending"
   marketing_gate_cause: ""
+  marketing_gate_link: ""
 steps:
   - id: resolve_marketing_week_date
     kind: choose
@@ -52,6 +62,21 @@ steps:
     value: claim_gate_pass
     cases:
       "true":
+        - id: gate_editorial_published
+          kind: choose
+          value: editorial_validated
+          cases:
+            "true":
+              - id: check_editorial_published_flag
+                kind: choose
+                value: editorial_published
+                cases:
+                  "true": []
+                default:
+                  - id: skip_unpublished_editorial
+                    kind: end
+                    state: skipped_unpublished_editorial
+          default: []
         - id: normalize_marketing_inputs
           kind: call
           call: values.set
@@ -60,13 +85,7 @@ steps:
               social_brand_draft: "{social_brand_draft}"
               social_founder_draft: "{social_founder_draft}"
               demo_artifact_url: "{demo_artifact_url}"
-            truncate:
-              effective_brand_preview:
-                value: "{social_brand_draft}"
-                maxChars: 600
-              effective_founder_preview:
-                value: "{social_founder_draft}"
-                maxChars: 600
+              editorial_published_url: "{editorial_published_url}"
         - id: check_social_brand_draft
           kind: choose
           value: social_brand_draft
@@ -85,6 +104,44 @@ steps:
                     kind: end
                     state: skipped_empty_drafts
               default:
+                - id: compose_brand_post
+                  kind: call
+                  call: values.set
+                  args:
+                    appendIfMissing:
+                      effective_brand_draft:
+                        value: "{social_brand_draft}"
+                        suffix: "{editorial_published_url}"
+                        separator: "\n\n"
+                - id: format_marketing_previews
+                  kind: call
+                  call: values.set
+                  args:
+                    truncate:
+                      effective_brand_preview:
+                        value: "{effective_brand_draft}"
+                        maxChars: 600
+                      effective_founder_preview:
+                        value: "{social_founder_draft}"
+                        maxChars: 600
+                - id: resolve_marketing_gate_link
+                  kind: choose
+                  value: editorial_published_url
+                  cases:
+                    "":
+                      - id: use_growth_artifact_gate_link
+                        kind: call
+                        call: values.set
+                        args:
+                          values:
+                            marketing_gate_link: "{growth_artifact_url}"
+                  default:
+                    - id: use_editorial_gate_link
+                      kind: call
+                      call: values.set
+                      args:
+                        values:
+                          marketing_gate_link: "{editorial_published_url}"
                 - id: stage_marketing_drafts
                   kind: call
                   call: artifacts.db_op
@@ -98,9 +155,11 @@ steps:
                       claimConfidence: "{claim_confidence}"
                       brandHandle: "{brand_social_handle}"
                       founderHandle: "{founder_social_handle}"
-                      brandDraft: "{social_brand_draft}"
+                      brandDraft: "{effective_brand_draft}"
                       founderDraft: "{social_founder_draft}"
+                      editorialUrl: "{editorial_published_url}"
                       demoArtifactUrl: "{demo_artifact_url}"
+                      founderDispatchMode: "quote_rt"
                       status: awaiting_approval
                 - id: format_marketing_gate_cause
                   kind: choose
@@ -112,14 +171,14 @@ steps:
                         call: values.set
                         args:
                           values:
-                            marketing_gate_cause: "Review {brand_social_handle} and {founder_social_handle} drafts before Buffer GraphQL queue dispatch (Claim Confidence E={claim_confidence}). {brand_social_handle}: {effective_brand_preview} | {founder_social_handle}: {effective_founder_preview}"
+                            marketing_gate_cause: "Review {brand_social_handle} anchor post and {founder_social_handle} quote-RT before Buffer dispatch (Claim Confidence E={claim_confidence}). {brand_social_handle}: {effective_brand_preview} | {founder_social_handle} quote-RT: {effective_founder_preview}"
                   default:
                     - id: set_marketing_cause_with_demo
                       kind: call
                       call: values.set
                       args:
                         values:
-                          marketing_gate_cause: "Review {brand_social_handle}, {founder_social_handle}, and interactive demo ({demo_artifact_url}) before Buffer GraphQL queue dispatch (Claim Confidence E={claim_confidence}). {brand_social_handle}: {effective_brand_preview} | {founder_social_handle}: {effective_founder_preview}"
+                          marketing_gate_cause: "Review {brand_social_handle} anchor post, {founder_social_handle} quote-RT, and interactive demo ({demo_artifact_url}) before Buffer dispatch (Claim Confidence E={claim_confidence}). {brand_social_handle}: {effective_brand_preview} | {founder_social_handle} quote-RT: {effective_founder_preview}"
     default:
       - id: skip_marketing_low_confidence
         kind: end
@@ -129,10 +188,10 @@ steps:
     signal: approve_marketing_send
     hours: 144
     unsignalled: rejected
-    what: "Approve {brand_social_handle} and {founder_social_handle} social dispatch for {week_date}"
+    what: "Approve {brand_social_handle} post + {founder_social_handle} quote-RT for {week_date}"
     cause: "{marketing_gate_cause}"
-    action: "Approve to queue {brand_social_handle} and {founder_social_handle} posts via Buffer GraphQL"
-    link: "{growth_artifact_url}"
+    action: "Approve to publish {brand_social_handle} now and quote-RT from {founder_social_handle} via Buffer"
+    link: "{marketing_gate_link}"
   - id: dispatch_brand_buffer
     kind: call
     call: http.request
@@ -146,17 +205,19 @@ steps:
         secret: BUFFER_API_TOKEN
         scheme: bearer
       body:
-        query: "mutation CreatePost($input: CreatePostInput!) { createPost(input: $input) { ... on PostActionSuccess { post { id } } ... on MutationError { message } } }"
+        query: "mutation CreatePost($input: CreatePostInput!) { createPost(input: $input) { ... on PostActionSuccess { post { id status externalLink } } ... on MutationError { message } } }"
         variables:
           input:
             channelId: "{buffer_brand_channel_id}"
-            text: "{social_brand_draft}"
+            text: "{effective_brand_draft}"
             schedulingType: "automatic"
-            mode: "addToQueue"
+            mode: "shareNow"
       parseJson: true
       timeoutMs: 10000
     outputs:
       brand_post_id: body.data.createPost.post.id
+      brand_post_status: body.data.createPost.post.status
+      brand_external_link: body.data.createPost.post.externalLink
   - id: resolve_brand_dispatch
     kind: choose
     value: brand_post_id
@@ -168,6 +229,7 @@ steps:
           args:
             values:
               brand_dispatch_status: "failed"
+              founder_dispatch_status: "skipped_brand_failed"
     default:
       - id: mark_brand_dispatched
         kind: call
@@ -175,69 +237,176 @@ steps:
         args:
           values:
             brand_dispatch_status: "dispatched"
-  - id: persist_brand_dispatched
-    kind: call
-    call: artifacts.db_op
-    retries: 0
-    args:
-      artifactId: "{growth_artifact_id}"
-      op: set
-      path: "marketing/latest"
-      data:
-        weekDate: "{week_date}"
-        claimConfidence: "{claim_confidence}"
-        brandHandle: "{brand_social_handle}"
-        founderHandle: "{founder_social_handle}"
-        brandDraft: "{social_brand_draft}"
-        founderDraft: "{social_founder_draft}"
-        demoArtifactUrl: "{demo_artifact_url}"
-        brandPostId: "{brand_post_id}"
-        founderPostId: "{founder_post_id}"
-        brandDispatchStatus: "{brand_dispatch_status}"
-        founderDispatchStatus: "{founder_dispatch_status}"
-        status: "dispatching"
-  - id: dispatch_founder_buffer
-    kind: call
-    call: http.request
-    retries: 0
-    onError: continue
-    secrets: [BUFFER_API_TOKEN]
-    args:
-      url: "https://api.buffer.com"
-      method: POST
-      auth:
-        secret: BUFFER_API_TOKEN
-        scheme: bearer
-      body:
-        query: "mutation CreatePost($input: CreatePostInput!) { createPost(input: $input) { ... on PostActionSuccess { post { id } } ... on MutationError { message } } }"
-        variables:
-          input:
-            channelId: "{buffer_founder_channel_id}"
-            text: "{social_founder_draft}"
-            schedulingType: "automatic"
-            mode: "addToQueue"
-      parseJson: true
-      timeoutMs: 10000
-    outputs:
-      founder_post_id: body.data.createPost.post.id
-  - id: resolve_founder_dispatch
-    kind: choose
-    value: founder_post_id
-    cases:
-      "":
-        - id: mark_founder_failed
-          kind: call
-          call: values.set
-          args:
-            values:
-              founder_dispatch_status: "failed"
-    default:
-      - id: mark_founder_dispatched
+      - id: persist_brand_dispatched
+        kind: call
+        call: artifacts.db_op
+        retries: 0
+        args:
+          artifactId: "{growth_artifact_id}"
+          op: set
+          path: "marketing/latest"
+          data:
+            weekDate: "{week_date}"
+            claimConfidence: "{claim_confidence}"
+            brandHandle: "{brand_social_handle}"
+            founderHandle: "{founder_social_handle}"
+            brandDraft: "{effective_brand_draft}"
+            founderDraft: "{social_founder_draft}"
+            editorialUrl: "{editorial_published_url}"
+            demoArtifactUrl: "{demo_artifact_url}"
+            brandPostId: "{brand_post_id}"
+            brandExternalLink: "{brand_external_link}"
+            brandTweetId: "{brand_tweet_id}"
+            founderPostId: "{founder_post_id}"
+            founderDispatchMode: "quote_rt"
+            brandDispatchStatus: "{brand_dispatch_status}"
+            founderDispatchStatus: "{founder_dispatch_status}"
+            status: "dispatching"
+      - id: resolve_brand_external_link
+        kind: choose
+        value: brand_external_link
+        cases:
+          "":
+            - id: poll_brand_post_url
+              kind: call
+              call: http.request
+              retries:
+                max: 3
+                delayMs: 5000
+                backoff: 2.5
+              onError: continue
+              secrets: [BUFFER_API_TOKEN]
+              args:
+                url: "https://api.buffer.com"
+                method: POST
+                auth:
+                  secret: BUFFER_API_TOKEN
+                  scheme: bearer
+                body:
+                  query: "query Post($input: PostInput!) { post(input: $input) { id status externalLink } }"
+                  variables:
+                    input:
+                      id: "{brand_post_id}"
+                parseJson: true
+                retryUntilPaths:
+                  - body.data.post.externalLink
+                timeoutMs: 10000
+              outputs:
+                brand_post_status: body.data.post.status
+                brand_external_link: body.data.post.externalLink
+        default: []
+      - id: extract_brand_tweet_id
         kind: call
         call: values.set
         args:
-          values:
-            founder_dispatch_status: "dispatched"
+          urlLastSegment:
+            brand_tweet_id:
+              value: "{brand_external_link}"
+              allowedHosts: ["x.com", "twitter.com"]
+              pathSegmentBefore: "status"
+              digitsOnly: true
+      - id: gate_brand_tweet_id
+        kind: choose
+        value: brand_tweet_id
+        cases:
+          "":
+            - id: mark_founder_missing_tweet_id
+              kind: call
+              call: values.set
+              args:
+                values:
+                  founder_dispatch_status: "failed_missing_tweet_id"
+        default:
+          - id: route_founder_dispatch_mode
+            kind: choose
+            value: founder_dispatch_mode
+            cases:
+              customScheduled:
+                - id: compute_founder_due_at
+                  kind: call
+                  call: values.set
+                  args:
+                    offsetTime:
+                      founder_due_at:
+                        offsetMinutes: 15
+                - id: dispatch_founder_buffer
+                  kind: call
+                  call: http.request
+                  retries: 0
+                  onError: continue
+                  secrets: [BUFFER_API_TOKEN]
+                  args:
+                    url: "https://api.buffer.com"
+                    method: POST
+                    auth:
+                      secret: BUFFER_API_TOKEN
+                      scheme: bearer
+                    body:
+                      query: "mutation CreatePost($input: CreatePostInput!) { createPost(input: $input) { ... on PostActionSuccess { post { id } } ... on MutationError { message } } }"
+                      variables:
+                        input:
+                          channelId: "{buffer_founder_channel_id}"
+                          text: "{social_founder_draft}"
+                          schedulingType: "automatic"
+                          mode: "customScheduled"
+                          dueAt: "{founder_due_at}"
+                          metadata:
+                            twitter:
+                              retweet:
+                                id: "{brand_tweet_id}"
+                                comment: "{social_founder_draft}"
+                    parseJson: true
+                    timeoutMs: 10000
+                  outputs:
+                    founder_post_id: body.data.createPost.post.id
+            default:
+              - id: dispatch_founder_buffer_unscheduled
+                kind: call
+                call: http.request
+                retries: 0
+                onError: continue
+                secrets: [BUFFER_API_TOKEN]
+                args:
+                  url: "https://api.buffer.com"
+                  method: POST
+                  auth:
+                    secret: BUFFER_API_TOKEN
+                    scheme: bearer
+                  body:
+                    query: "mutation CreatePost($input: CreatePostInput!) { createPost(input: $input) { ... on PostActionSuccess { post { id } } ... on MutationError { message } } }"
+                    variables:
+                      input:
+                        channelId: "{buffer_founder_channel_id}"
+                        text: "{social_founder_draft}"
+                        schedulingType: "automatic"
+                        mode: "{founder_dispatch_mode}"
+                        metadata:
+                          twitter:
+                            retweet:
+                              id: "{brand_tweet_id}"
+                              comment: "{social_founder_draft}"
+                  parseJson: true
+                  timeoutMs: 10000
+                outputs:
+                  founder_post_id: body.data.createPost.post.id
+          - id: resolve_founder_dispatch
+            kind: choose
+            value: founder_post_id
+            cases:
+              "":
+                - id: mark_founder_failed
+                  kind: call
+                  call: values.set
+                  args:
+                    values:
+                      founder_dispatch_status: "failed"
+            default:
+              - id: mark_founder_dispatched
+                kind: call
+                call: values.set
+                args:
+                  values:
+                    founder_dispatch_status: "dispatched"
   - id: build_marketing_status_key
     kind: call
     call: values.set
@@ -255,8 +424,15 @@ steps:
           args:
             values:
               marketing_final_status: "dispatched"
-      "failed:failed":
+      "failed:skipped_brand_failed":
         - id: mark_marketing_all_failed
+          kind: call
+          call: values.set
+          args:
+            values:
+              marketing_final_status: "failed"
+      "failed:failed":
+        - id: mark_marketing_both_failed
           kind: call
           call: values.set
           args:
@@ -282,11 +458,16 @@ steps:
         claimConfidence: "{claim_confidence}"
         brandHandle: "{brand_social_handle}"
         founderHandle: "{founder_social_handle}"
-        brandDraft: "{social_brand_draft}"
+        brandDraft: "{effective_brand_draft}"
         founderDraft: "{social_founder_draft}"
+        editorialUrl: "{editorial_published_url}"
         demoArtifactUrl: "{demo_artifact_url}"
         brandPostId: "{brand_post_id}"
+        brandExternalLink: "{brand_external_link}"
+        brandTweetId: "{brand_tweet_id}"
         founderPostId: "{founder_post_id}"
+        founderDueAt: "{founder_due_at}"
+        founderDispatchMode: "quote_rt"
         brandDispatchStatus: "{brand_dispatch_status}"
         founderDispatchStatus: "{founder_dispatch_status}"
         status: "{marketing_final_status}"

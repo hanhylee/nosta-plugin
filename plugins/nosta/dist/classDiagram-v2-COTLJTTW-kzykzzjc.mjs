@@ -1,0 +1,1 @@
+import"./bin-e3527rg0.mjs";import{e}from"./bin-ejt7ewwq.mjs";import{qo,Go,Wo,Vo}from"./bin-f5gh4gk1.mjs";import"./bin-4n70nz4n.mjs";var n={parser:qo,get db(){return new Go},renderer:Vo,styles:Wo,init:e((r)=>{if(!r.class)r.class={};r.class.arrowMarkerAbsolute=r.arrowMarkerAbsolute},"init")};export{n as diagram};

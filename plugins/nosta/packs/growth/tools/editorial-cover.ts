@@ -1,6 +1,9 @@
 // Deterministic axonometric editorial cover plates rendered at 2x resolution
 // and averaged into a 1200x750 warm-ink indexed PNG. Zero external dependencies.
 import * as zlib from "node:zlib";
+import { computeCrc32 } from "./png/index.ts";
+
+export { computeCrc32 };
 
 export const COVER_MOTIFS = [
   "bridge",
@@ -62,28 +65,6 @@ const MOTIF_DESCRIPTIONS: Record<CoverMotif, string> = {
   columns: "Five stone columns of different heights on a shared base.",
   path: "Two runs of stepping stones joined by a raised gateway.",
 };
-
-const CRC32_TABLE = buildCrc32Table();
-
-function buildCrc32Table(): Uint32Array {
-  const table = new Uint32Array(256);
-  for (let i = 0; i < 256; i += 1) {
-    let c = i;
-    for (let k = 0; k < 8; k += 1) {
-      c = (c & 1) !== 0 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    }
-    table[i] = c >>> 0;
-  }
-  return table;
-}
-
-export function computeCrc32(data: Uint8Array): number {
-  let c = 0xffffffff;
-  for (let i = 0; i < data.length; i += 1) {
-    c = (CRC32_TABLE[(c ^ (data[i] ?? 0)) & 0xff] ?? 0) ^ (c >>> 8);
-  }
-  return (c ^ 0xffffffff) >>> 0;
-}
 
 function pngCrc32(chunk: PngChunkInput): number {
   const native = (zlib as { crc32?: (buf: Uint8Array) => number }).crc32;

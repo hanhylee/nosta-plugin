@@ -467,6 +467,26 @@
       .gr-table-wrap {
         overflow-x: auto;
       }
+      .gr-table-wrap .nosta-table {
+        width: 100%;
+        min-width: 560px;
+      }
+      .gr-table-wrap .nosta-table th,
+      .gr-table-wrap .nosta-table td {
+        white-space: nowrap;
+      }
+      .gr-table-wrap .nosta-table td.gr-wrap {
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+      .gr-link {
+        color: var(--ink);
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
+      .gr-link:hover {
+        color: var(--accent);
+      }
       .gr-empty {
         color: var(--muted);
         font-size: 13px;
@@ -517,6 +537,9 @@
         </button>
         <button id="tab-ai" type="button" role="tab" class="gr-tab" aria-selected="false" tabindex="-1" aria-controls="panel-ai" data-tab="ai">
           All 10 AI Queries (0/20)
+        </button>
+        <button id="tab-seo" type="button" role="tab" class="gr-tab" aria-selected="false" tabindex="-1" aria-controls="panel-seo" data-tab="seo">
+          SEO
         </button>
         <button id="tab-content" type="button" role="tab" class="gr-tab" aria-selected="false" tabindex="-1" aria-controls="panel-content" data-tab="content">
           Content &amp; Social
@@ -641,6 +664,149 @@
         <div id="aeo-questions" class="nosta-stack"></div>
       </section>
 
+      <section id="panel-seo" class="gr-panel" role="tabpanel" aria-labelledby="tab-seo" hidden>
+        <article class="nosta-card">
+          <div class="gr-sec-head">
+            <h2 class="gr-sec-title">Daily Search Console SEO Report</h2>
+            <div class="gr-row-meta">
+              <span id="seo-status-badge" class="nosta-badge">No snapshot</span>
+              <span id="seo-window-meta" class="gr-mono gr-muted">Date: —</span>
+            </div>
+          </div>
+          <div class="gr-kpi-grid">
+            <article class="nosta-card">
+              <div class="gr-kpi-inner">
+                <span class="gr-kpi-label">Clicks (7d)</span>
+                <span id="seo-kpi-clicks-val" class="gr-kpi-val">—</span>
+                <span id="seo-kpi-clicks-sub" class="gr-kpi-explain">28d: —</span>
+              </div>
+            </article>
+            <article class="nosta-card">
+              <div class="gr-kpi-inner">
+                <span class="gr-kpi-label">Impressions (7d)</span>
+                <span id="seo-kpi-impressions-val" class="gr-kpi-val">—</span>
+                <span id="seo-kpi-impressions-sub" class="gr-kpi-explain">28d: —</span>
+              </div>
+            </article>
+            <article class="nosta-card">
+              <div class="gr-kpi-inner">
+                <span class="gr-kpi-label">Avg Position (7d)</span>
+                <span id="seo-kpi-position-val" class="gr-kpi-val">—</span>
+                <span id="seo-kpi-position-sub" class="gr-kpi-explain">CTR: — · 28d pos: —</span>
+              </div>
+            </article>
+            <article class="nosta-card">
+              <div class="gr-kpi-inner">
+                <span class="gr-kpi-label">Sitemaps Indexed</span>
+                <span id="seo-kpi-sitemaps-val" class="gr-kpi-val">—</span>
+                <span id="seo-kpi-sitemaps-sub" class="gr-kpi-explain">Submitted: —</span>
+              </div>
+            </article>
+          </div>
+        </article>
+
+        <article class="nosta-card">
+          <div class="gr-sec-head">
+            <h2 class="gr-sec-title">Daily SEO History</h2>
+            <span id="seo-history-meta" class="gr-mono gr-muted">0 days</span>
+          </div>
+          <div class="gr-table-wrap">
+            <table class="nosta-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>7d Clicks</th>
+                  <th>7d Impressions</th>
+                  <th>Avg Position</th>
+                  <th>Top Page</th>
+                </tr>
+              </thead>
+              <tbody id="seo-history-tbody">
+                <tr>
+                  <td colspan="5" class="gr-empty">No daily SEO snapshots recorded yet.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="nosta-card">
+          <div class="gr-sec-head">
+            <h2 class="gr-sec-title">Top Pages (7d)</h2>
+            <span id="seo-pages-meta" class="gr-mono gr-muted">0 pages</span>
+          </div>
+          <div class="gr-table-wrap">
+            <table class="nosta-table">
+              <thead>
+                <tr>
+                  <th>Page</th>
+                  <th>Clicks</th>
+                  <th>Impressions</th>
+                  <th>CTR</th>
+                  <th>Avg Position</th>
+                </tr>
+              </thead>
+              <tbody id="seo-pages-tbody">
+                <tr>
+                  <td colspan="5" class="gr-empty">No page-level Search Console rows yet.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="nosta-card">
+          <div class="gr-sec-head">
+            <h2 class="gr-sec-title">Top Queries (7d)</h2>
+            <span id="seo-queries-meta" class="gr-mono gr-muted">0 queries</span>
+          </div>
+          <div class="gr-table-wrap">
+            <table class="nosta-table">
+              <thead>
+                <tr>
+                  <th>Query</th>
+                  <th>Clicks</th>
+                  <th>Impressions</th>
+                  <th>CTR</th>
+                  <th>Avg Position</th>
+                </tr>
+              </thead>
+              <tbody id="seo-queries-tbody">
+                <tr>
+                  <td colspan="5" class="gr-empty">No query-level Search Console rows yet.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="nosta-card">
+          <div class="gr-sec-head">
+            <h2 class="gr-sec-title">Sitemaps</h2>
+            <span id="seo-sitemaps-meta" class="gr-mono gr-muted">0 sitemaps</span>
+          </div>
+          <div class="gr-table-wrap">
+            <table class="nosta-table">
+              <thead>
+                <tr>
+                  <th>Sitemap</th>
+                  <th>Last Downloaded</th>
+                  <th>Submitted</th>
+                  <th>Indexed</th>
+                  <th>Warnings</th>
+                  <th>Errors</th>
+                </tr>
+              </thead>
+              <tbody id="seo-sitemaps-tbody">
+                <tr>
+                  <td colspan="6" class="gr-empty">No sitemap status rows reported yet.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
       <section id="panel-content" class="gr-panel" role="tabpanel" aria-labelledby="tab-content" hidden>
         <div class="nosta-grid-2">
           <article class="nosta-card">
@@ -700,16 +866,17 @@
               <thead>
                 <tr>
                   <th>Lead</th>
+                  <th>Source / Lane</th>
                   <th>Recipient</th>
                   <th>Score</th>
                   <th>State</th>
-                  <th>Guards</th>
-                  <th>Copy Hash</th>
+                  <th>Pitch</th>
+                  <th>Guards &amp; Follow-Up</th>
                 </tr>
               </thead>
               <tbody id="crm-tbody">
                 <tr>
-                  <td colspan="6" class="gr-empty">No outreach records yet.</td>
+                  <td colspan="7" class="gr-empty">No outreach records yet.</td>
                 </tr>
               </tbody>
             </table>
@@ -723,6 +890,11 @@
         const OUTREACH_STAGES = [
           { key: "new", label: "New", states: ["signal", "researched"] },
           { key: "qualified", label: "Qualified", states: ["qualified"] },
+          {
+            key: "pitch",
+            label: "Pitch",
+            states: ["pitch_drafted", "pitch_rejected"],
+          },
           {
             key: "drafted",
             label: "Drafted",
@@ -781,6 +953,7 @@
           "github.com/grafana/",
           "github.com/gitlabhq/",
         ];
+        const VALID_TABS = new Set(["report", "ai", "seo", "content", "crm"]);
         const state = {
           activeTab: "report",
           aeoFilter: "all",
@@ -793,6 +966,8 @@
           editorial: null,
           marketing: null,
           aeo: null,
+          seoLatest: null,
+          seoHistory: [],
           syncStatus: "idle",
           dataSource: "none",
           syncCount: 0,
@@ -857,6 +1032,8 @@
               editorial: state.editorial,
               marketing: state.marketing,
               aeo: state.aeo,
+              seoLatest: state.seoLatest,
+              seoHistory: state.seoHistory,
               lastSyncedAt: state.lastSyncedAt,
             };
             store.setItem(cacheStorageKey(), JSON.stringify(payload));
@@ -1016,6 +1193,105 @@
             }
             container.appendChild(box);
           }
+        }
+
+        function mapTypedPulseRow(row) {
+          if (!row || typeof row !== "object") return null;
+          return {
+            schema: "growth.pulse/v1",
+            runId: row.run_id ?? "",
+            date: row.date ?? "",
+            collectionConfidence: row.collection_confidence ?? 0,
+            sourcesOk: row.sources_ok ?? 0,
+            sourcesTotal: row.sources_total ?? 5,
+            degraded: Boolean(row.degraded),
+            failedSources: row.failed_sources ?? "",
+            sources:
+              row.sources && typeof row.sources === "object"
+                ? row.sources
+                : safeJsonParse(row.sources) || {},
+          };
+        }
+
+        function mapTypedOutcomesRow(row) {
+          if (!row || typeof row !== "object") return null;
+          return {
+            schema: "growth.outcomes/v1",
+            runId: row.run_id ?? "",
+            date: row.date ?? "",
+            collectionConfidence:
+              row.collection_confidence == null
+                ? ""
+                : String(row.collection_confidence),
+            outcomeConfidence:
+              row.outcome_confidence == null
+                ? null
+                : Number(row.outcome_confidence),
+            outcomeKnown: Boolean(row.outcome_known),
+            status: row.status ?? "unknown",
+            plgActiveOrgs:
+              row.plg_active_orgs == null ? null : String(row.plg_active_orgs),
+            plgNewUsers7d:
+              row.plg_new_users_7d == null
+                ? null
+                : String(row.plg_new_users_7d),
+            plgPaidOrgs:
+              row.plg_paid_orgs == null ? null : String(row.plg_paid_orgs),
+            plgLatestEvent: row.plg_latest_event ?? "",
+            gscClicks:
+              row.gsc_clicks == null ? "" : String(row.gsc_clicks),
+            gscImpressions:
+              row.gsc_impressions == null ? "" : String(row.gsc_impressions),
+          };
+        }
+
+        function mapTypedBriefRow(row) {
+          if (!row || typeof row !== "object") return null;
+          return {
+            schema: "growth.brief/v1",
+            runId: row.run_id ?? "",
+            weekDate: row.week_date ?? "",
+            claimConfidence:
+              row.claim_confidence == null ? "0" : String(row.claim_confidence),
+            claimGatePass: Boolean(row.claim_gate_pass),
+            routeFactStale: Boolean(row.route_fact_stale),
+            editorialMode: row.editorial_mode ?? "new_draft",
+            summary: row.summary ?? "",
+            editorialSlug: row.editorial_slug ?? "",
+            salesTargetId: row.sales_target_id ?? "",
+            salesScore:
+              row.sales_score == null ? "0" : String(row.sales_score),
+          };
+        }
+
+        function mapTypedCrmRow(row) {
+          if (!row || typeof row !== "object") return null;
+          return {
+            schema: "growth.crm/v1",
+            leadId: row.lead_id ?? "",
+            recipient: row.recipient ?? "",
+            state: row.state ?? "",
+            score: row.score == null ? "0" : String(row.score),
+            copyHash: row.copy_hash ?? "",
+            subject: row.subject ?? "",
+            messageId: row.message_id ?? "",
+            suppressed: Boolean(row.suppressed),
+            consent: Boolean(row.consent),
+            cooldownActive: Boolean(row.cooldown_active),
+            weekDate: row.week_date ?? "",
+            source: row.source ?? "",
+            icpLane: row.icp_lane ?? "",
+            company: row.company ?? "",
+            domain: row.domain ?? "",
+            contactName: row.contact_name ?? "",
+            contactProvenance: row.contact_provenance ?? "",
+            followupCount:
+              row.followup_count == null ? "0" : String(row.followup_count),
+            nextActionAt: row.next_action_at ?? "",
+            pitchArtifactId: row.pitch_artifact_id ?? "",
+            pitchShareUrl: row.pitch_share_url ?? "",
+            pitchHtmlSha256: row.pitch_html_sha256 ?? "",
+          };
         }
 
         function parseD1Rows(rows) {
@@ -2392,17 +2668,40 @@
             const td = makeEl(
               "td",
               "gr-empty",
-              "No outreach leads recorded yet. Qualified leads and approval-gated drafts will appear here.",
+              "No outreach leads recorded yet. Qualified leads, pitch artifacts, and approval-gated drafts will appear here.",
             );
-            td.colSpan = 6;
+            td.colSpan = 7;
             tr.appendChild(td);
             tbody.appendChild(tr);
             return;
           }
           for (const row of rows) {
             const tr = makeEl("tr");
-            tr.appendChild(makeEl("td", "gr-mono", row.leadId || "—"));
-            tr.appendChild(makeEl("td", "", row.recipient || "—"));
+            const leadCell = makeEl("td");
+            leadCell.appendChild(
+              makeEl("div", "gr-mono", row.company || row.leadId || "—"),
+            );
+            if (row.company && row.leadId) {
+              leadCell.appendChild(makeEl("div", "gr-muted gr-mono", row.leadId));
+            }
+            tr.appendChild(leadCell);
+            const metaText = [row.source, row.icpLane].filter(Boolean).join(" · ") || "—";
+            tr.appendChild(makeEl("td", "gr-mono", metaText));
+            const recipCell = makeEl("td");
+            recipCell.appendChild(
+              makeEl(
+                "div",
+                "",
+                row.recipient ||
+                  (row.contactProvenance === "unresolved" ? "Needs contact" : "—"),
+              ),
+            );
+            if (row.contactProvenance) {
+              recipCell.appendChild(
+                makeEl("div", "gr-muted gr-mono", row.contactProvenance),
+              );
+            }
+            tr.appendChild(recipCell);
             const rowScore = toFiniteNumber(row.score);
             tr.appendChild(
               makeEl(
@@ -2412,11 +2711,387 @@
               ),
             );
             tr.appendChild(makeEl("td", "gr-mono", row.state || "signal"));
-            const guardSummary = `${toBool(row.suppressed) ? "suppressed" : "suppression:ok"} · ${toBool(row.consent) ? "consent:ok" : "consent:no"} · ${toBool(row.cooldownActive) ? "cooldown:active" : "cooldown:ok"}`;
-            tr.appendChild(makeEl("td", "gr-mono", guardSummary));
-            tr.appendChild(makeEl("td", "gr-mono", row.copyHash || "—"));
+            const pitchCell = makeEl("td", "gr-mono");
+            const shareUrl = String(row.pitchShareUrl || "").trim();
+            const previewUrl = String(row.pitchPreviewUrl || "").trim();
+            const candidateHref = shareUrl || previewUrl;
+            const safePitchHref = isSafeHttpsUrl(candidateHref) ? candidateHref : "";
+            if (safePitchHref) {
+              const a = makeEl("a", "gr-link", shareUrl ? "Share link" : "Private preview");
+              a.href = safePitchHref;
+              a.target = "_blank";
+              a.rel = "noopener noreferrer";
+              pitchCell.appendChild(a);
+            } else {
+              pitchCell.textContent = row.pitchArtifactId || "—";
+            }
+            tr.appendChild(pitchCell);
+            const fuCount = toFiniteNumber(row.followupCount);
+            const fuPart =
+              fuCount !== null && fuCount > 0 ? ` · fu:${fuCount}/2` : "";
+            const nextPart = row.nextActionAt
+              ? ` · next:${String(row.nextActionAt).slice(0, 10)}`
+              : "";
+            const guardSummary = `${toBool(row.suppressed) ? "suppressed" : "suppression:ok"} · ${toBool(row.consent) ? "consent:ok" : "consent:no"} · ${toBool(row.cooldownActive) ? "cooldown:active" : "cooldown:ok"}${fuPart}${nextPart}`;
+            tr.appendChild(makeEl("td", "gr-mono gr-wrap", guardSummary));
             tbody.appendChild(tr);
           }
+        }
+
+        async function readArtifactList(prefix, limit) {
+          const api = window.nosta;
+          if (!api || !api.db || typeof api.db.list !== "function") return [];
+          try {
+            const res = await api.db.list(prefix, { limit });
+            const rawItems = Array.isArray(res)
+              ? res
+              : res && Array.isArray(res.records)
+                ? res.records
+                : res && Array.isArray(res.items)
+                  ? res.items
+                  : [];
+            const rows = [];
+            for (const item of rawItems) {
+              if (!item || typeof item !== "object") continue;
+              const doc = item.data || item.value || item;
+              if (doc && typeof doc === "object") rows.push(doc);
+            }
+            return rows;
+          } catch (_err) {
+            return [];
+          }
+        }
+
+        function parseJsonArray(raw) {
+          if (Array.isArray(raw)) return raw;
+          if (typeof raw !== "string" || !raw.trim()) return [];
+          try {
+            const parsed = JSON.parse(raw);
+            return Array.isArray(parsed) ? parsed : [];
+          } catch (_err) {
+            return [];
+          }
+        }
+
+        function formatPosition(rawVal) {
+          const num = toFiniteNumber(rawVal);
+          return num === null ? "—" : num.toFixed(1);
+        }
+
+        function formatCtr(rawVal) {
+          const num = toFiniteNumber(rawVal);
+          if (num === null) return "—";
+          return `${(num * 100).toFixed(1)}%`;
+        }
+
+        function renderEmptyTableRow(tbody, cols, message) {
+          clearNode(tbody);
+          const tr = makeEl("tr");
+          const td = makeEl("td", "gr-empty", message);
+          td.colSpan = cols;
+          tr.appendChild(td);
+          tbody.appendChild(tr);
+        }
+
+        function renderSeoHistoryTable(rows) {
+          const tbody = $("seo-history-tbody");
+          const meta = $("seo-history-meta");
+          if (!tbody) return;
+          const sorted = [...rows].sort((a, b) =>
+            String((b && b.date) || "").localeCompare(
+              String((a && a.date) || ""),
+            ),
+          );
+          if (meta) {
+            meta.textContent = `${sorted.length} ${sorted.length === 1 ? "day" : "days"}`;
+          }
+          if (sorted.length === 0) {
+            renderEmptyTableRow(
+              tbody,
+              5,
+              "No daily SEO snapshots recorded yet.",
+            );
+            return;
+          }
+          clearNode(tbody);
+          for (const row of sorted) {
+            const w7 = (row && row.window7d) || {};
+            const tp = (row && row.topPage) || {};
+            const tr = makeEl("tr");
+            tr.appendChild(makeEl("td", "gr-mono", row.date || "—"));
+            tr.appendChild(
+              makeEl(
+                "td",
+                "gr-mono",
+                toFiniteNumber(w7.clicks) !== null
+                  ? formatNumber(w7.clicks)
+                  : "—",
+              ),
+            );
+            tr.appendChild(
+              makeEl(
+                "td",
+                "gr-mono",
+                toFiniteNumber(w7.impressions) !== null
+                  ? formatNumber(w7.impressions)
+                  : "—",
+              ),
+            );
+            tr.appendChild(makeEl("td", "gr-mono", formatPosition(w7.position)));
+            const pageTd = makeEl("td");
+            const pageUrl = typeof tp.page === "string" ? tp.page.trim() : "";
+            pageTd.appendChild(
+              pageUrl
+                ? makeSafeAnchor("gr-mono", pageUrl, pageUrl)
+                : makeEl("span", "gr-mono gr-muted", "—"),
+            );
+            tr.appendChild(pageTd);
+            tbody.appendChild(tr);
+          }
+        }
+
+        function renderSeoAnalyticsTable(tbodyId, metaId, rows, kind) {
+          const tbody = $(tbodyId);
+          const meta = $(metaId);
+          if (!tbody) return;
+          if (meta) {
+            meta.textContent = `${rows.length} ${rows.length === 1 ? (kind === "page" ? "page" : "query") : kind === "page" ? "pages" : "queries"}`;
+          }
+          if (rows.length === 0) {
+            renderEmptyTableRow(
+              tbody,
+              5,
+              kind === "page"
+                ? "No page-level Search Console rows yet."
+                : "No query-level Search Console rows yet.",
+            );
+            return;
+          }
+          clearNode(tbody);
+          for (const row of rows) {
+            if (!row || typeof row !== "object") continue;
+            const keyVal =
+              Array.isArray(row.keys) && typeof row.keys[0] === "string"
+                ? row.keys[0].trim()
+                : "";
+            const tr = makeEl("tr");
+            const firstTd = makeEl("td");
+            if (kind === "page" && keyVal) {
+              firstTd.appendChild(makeSafeAnchor("gr-mono", keyVal, keyVal));
+            } else {
+              firstTd.appendChild(makeEl("span", "", keyVal || "—"));
+            }
+            tr.appendChild(firstTd);
+            tr.appendChild(
+              makeEl(
+                "td",
+                "gr-mono",
+                toFiniteNumber(row.clicks) !== null
+                  ? formatNumber(row.clicks)
+                  : "0",
+              ),
+            );
+            tr.appendChild(
+              makeEl(
+                "td",
+                "gr-mono",
+                toFiniteNumber(row.impressions) !== null
+                  ? formatNumber(row.impressions)
+                  : "0",
+              ),
+            );
+            tr.appendChild(makeEl("td", "gr-mono", formatCtr(row.ctr)));
+            tr.appendChild(makeEl("td", "gr-mono", formatPosition(row.position)));
+            tbody.appendChild(tr);
+          }
+        }
+
+        function renderSeoSitemapsTable(sitemaps) {
+          const tbody = $("seo-sitemaps-tbody");
+          const meta = $("seo-sitemaps-meta");
+          if (!tbody) return;
+          if (meta) {
+            meta.textContent = `${sitemaps.length} ${sitemaps.length === 1 ? "sitemap" : "sitemaps"}`;
+          }
+          if (sitemaps.length === 0) {
+            renderEmptyTableRow(
+              tbody,
+              6,
+              "No sitemap status rows reported yet.",
+            );
+            return;
+          }
+          clearNode(tbody);
+          for (const sm of sitemaps) {
+            if (!sm || typeof sm !== "object") continue;
+            const path = typeof sm.path === "string" ? sm.path.trim() : "";
+            const contents = Array.isArray(sm.contents) ? sm.contents : [];
+            let submitted = 0;
+            let indexed = 0;
+            let hasSubmitted = false;
+            let hasIndexed = false;
+            for (const c of contents) {
+              const s = toFiniteNumber(c && c.submitted);
+              const i = toFiniteNumber(c && c.indexed);
+              if (s !== null) {
+                submitted += s;
+                hasSubmitted = true;
+              }
+              if (i !== null) {
+                indexed += i;
+                hasIndexed = true;
+              }
+            }
+            const tr = makeEl("tr");
+            const pathTd = makeEl("td");
+            pathTd.appendChild(
+              path
+                ? makeSafeAnchor("gr-mono", path, path)
+                : makeEl("span", "gr-mono gr-muted", "—"),
+            );
+            tr.appendChild(pathTd);
+            tr.appendChild(
+              makeEl(
+                "td",
+                "gr-mono",
+                typeof sm.lastDownloaded === "string" && sm.lastDownloaded
+                  ? sm.lastDownloaded.slice(0, 10)
+                  : "—",
+              ),
+            );
+            tr.appendChild(
+              makeEl("td", "gr-mono", hasSubmitted ? formatNumber(submitted) : "—"),
+            );
+            tr.appendChild(
+              makeEl("td", "gr-mono", hasIndexed ? formatNumber(indexed) : "—"),
+            );
+            tr.appendChild(
+              makeEl(
+                "td",
+                "gr-mono",
+                toFiniteNumber(sm.warnings) !== null
+                  ? formatNumber(sm.warnings)
+                  : "0",
+              ),
+            );
+            tr.appendChild(
+              makeEl(
+                "td",
+                "gr-mono",
+                toFiniteNumber(sm.errors) !== null
+                  ? formatNumber(sm.errors)
+                  : "0",
+              ),
+            );
+            tbody.appendChild(tr);
+          }
+        }
+
+        function renderSeoTab() {
+          const badge = $("seo-status-badge");
+          const meta = $("seo-window-meta");
+          const clicksVal = $("seo-kpi-clicks-val");
+          const clicksSub = $("seo-kpi-clicks-sub");
+          const imprVal = $("seo-kpi-impressions-val");
+          const imprSub = $("seo-kpi-impressions-sub");
+          const posVal = $("seo-kpi-position-val");
+          const posSub = $("seo-kpi-position-sub");
+          const smVal = $("seo-kpi-sitemaps-val");
+          const smSub = $("seo-kpi-sitemaps-sub");
+          if (!badge || !clicksVal) return;
+
+          const latest = state.seoLatest;
+          const history = Array.isArray(state.seoHistory)
+            ? state.seoHistory
+            : [];
+          const effectiveHistory =
+            history.length > 0 ? history : latest ? [latest] : [];
+
+          if (!latest) {
+            setBadge(badge, "No snapshot", "");
+            if (meta) meta.textContent = "Date: —";
+            clicksVal.textContent = "—";
+            if (clicksSub) clicksSub.textContent = "28d: —";
+            if (imprVal) imprVal.textContent = "—";
+            if (imprSub) imprSub.textContent = "28d: —";
+            if (posVal) posVal.textContent = "—";
+            if (posSub) posSub.textContent = "CTR: — · 28d pos: —";
+            if (smVal) smVal.textContent = "—";
+            if (smSub) smSub.textContent = "Submitted: —";
+            renderSeoHistoryTable(effectiveHistory);
+            renderSeoAnalyticsTable("seo-pages-tbody", "seo-pages-meta", [], "page");
+            renderSeoAnalyticsTable(
+              "seo-queries-tbody",
+              "seo-queries-meta",
+              [],
+              "query",
+            );
+            renderSeoSitemapsTable([]);
+            return;
+          }
+
+          const w7 = latest.window7d || {};
+          const w28 = latest.window28d || {};
+          const smSummary = latest.sitemapsSummary || {};
+          const ok = toBool(latest.ok) || latest.status === "ok";
+          setBadge(badge, ok ? "GSC Connected" : latest.status || "Unavailable", ok ? "good" : "warn");
+          if (meta) {
+            meta.textContent = latest.date
+              ? `Date: ${latest.date}${w7.startDate && w7.endDate ? ` · 7d ${w7.startDate} → ${w7.endDate}` : ""}`
+              : "Date: —";
+          }
+          clicksVal.textContent =
+            toFiniteNumber(w7.clicks) !== null ? formatNumber(w7.clicks) : "0";
+          if (clicksSub) {
+            clicksSub.textContent = `28d: ${toFiniteNumber(w28.clicks) !== null ? formatNumber(w28.clicks) : "—"}`;
+          }
+          if (imprVal) {
+            imprVal.textContent =
+              toFiniteNumber(w7.impressions) !== null
+                ? formatNumber(w7.impressions)
+                : "0";
+          }
+          if (imprSub) {
+            imprSub.textContent = `28d: ${toFiniteNumber(w28.impressions) !== null ? formatNumber(w28.impressions) : "—"}`;
+          }
+          if (posVal) posVal.textContent = formatPosition(w7.position);
+          if (posSub) {
+            posSub.textContent = `CTR: ${formatCtr(w7.ctr)} · 28d pos: ${formatPosition(w28.position)}`;
+          }
+          const pages = parseJsonArray(latest.pagesJson);
+          const queries = parseJsonArray(latest.queriesJson);
+          const sitemaps = parseJsonArray(latest.sitemapsJson);
+          const indexedNum = toFiniteNumber(smSummary.indexed);
+          const submittedNum = toFiniteNumber(smSummary.submitted);
+          if (smVal) {
+            smVal.textContent =
+              indexedNum !== null && submittedNum !== null
+                ? `${formatNumber(indexedNum)} / ${formatNumber(submittedNum)}`
+                : submittedNum !== null
+                  ? `— / ${formatNumber(submittedNum)}`
+                  : "—";
+          }
+          if (smSub) {
+            const sitemapCount = sitemaps.length || 1;
+            smSub.textContent =
+              submittedNum !== null
+                ? `Submitted: ${formatNumber(submittedNum)} across ${sitemapCount} sitemap${sitemapCount === 1 ? "" : "s"}`
+                : "Submitted: —";
+          }
+          renderSeoHistoryTable(effectiveHistory);
+          renderSeoAnalyticsTable(
+            "seo-pages-tbody",
+            "seo-pages-meta",
+            pages,
+            "page",
+          );
+          renderSeoAnalyticsTable(
+            "seo-queries-tbody",
+            "seo-queries-meta",
+            queries,
+            "query",
+          );
+          renderSeoSitemapsTable(sitemaps);
         }
 
         function renderAll() {
@@ -2424,20 +3099,59 @@
           renderHeader();
           renderReport(aeoModel);
           renderAiTab(aeoModel);
+          renderSeoTab();
           renderContentTab();
           renderOutreachTab();
         }
 
-        function selectTab(tabId) {
-          state.activeTab = tabId;
+        function resolveInitialTab() {
+          try {
+            const loc = window.location;
+            if (loc && typeof loc.search === "string" && loc.search) {
+              const m = /(?:^\?|&)tab=([A-Za-z0-9_-]{1,64})(?:&|$)/.exec(
+                loc.search,
+              );
+              const qTab = m && m[1] ? m[1].toLowerCase() : "";
+              if (VALID_TABS.has(qTab)) return qTab;
+            }
+            if (loc && typeof loc.hash === "string" && loc.hash) {
+              const hTab = loc.hash.replace(/^#/, "").trim().toLowerCase();
+              if (VALID_TABS.has(hTab)) return hTab;
+            }
+          } catch (_err) {
+            // Headless VM test harnesses may omit window.location.
+          }
+          return "report";
+        }
+
+        function selectTab(tabId, syncHash) {
+          const target = VALID_TABS.has(tabId) ? tabId : "report";
+          state.activeTab = target;
           const tabs = document.querySelectorAll("[data-tab]");
           for (const btn of tabs) {
             const id = btn.getAttribute("data-tab");
-            const active = id === tabId;
+            const active = id === target;
             btn.setAttribute("aria-selected", active ? "true" : "false");
             btn.setAttribute("tabindex", active ? "0" : "-1");
             const panel = $(`panel-${id}`);
             if (panel) panel.hidden = !active;
+          }
+          if (syncHash) {
+            try {
+              const hist = window.history;
+              const loc = window.location;
+              if (
+                hist &&
+                typeof hist.replaceState === "function" &&
+                loc &&
+                typeof loc.pathname === "string"
+              ) {
+                const search = typeof loc.search === "string" ? loc.search : "";
+                hist.replaceState(null, "", `${loc.pathname}${search}#${target}`);
+              }
+            } catch (_err) {
+              // Sandboxed iframes or VM harnesses may block history.replaceState.
+            }
           }
         }
 
@@ -2445,6 +3159,72 @@
           state.aeoFilter =
             filter === "weak" || filter === "vendor" ? filter : "all";
           renderAiTab(computeAeoModel());
+        }
+
+        async function pageTableRows(db, table) {
+          const api = window.nosta;
+          const collected = [];
+          let cursor;
+          for (let pageIdx = 0; pageIdx < 10; pageIdx += 1) {
+            const pageArgs = {
+              id: db.id,
+              name: db.name,
+              tableId: table.id,
+              tableName: table.name,
+              version: table.version,
+            };
+            if (cursor) pageArgs.cursor = cursor;
+            const page = await api.toolkits.call(
+              "storage",
+              "databases_page",
+              pageArgs,
+            );
+            const rows = page && Array.isArray(page.rows) ? page.rows : [];
+            for (const row of rows) collected.push(row);
+            if (!page || !page.nextCursor) break;
+            cursor = page.nextCursor;
+          }
+          return collected;
+        }
+
+        async function readTypedGrowthSnapshot(db) {
+          const tables = Array.isArray(db.tables) ? db.tables : [];
+          const byName = new Map();
+          for (const t of tables) {
+            if (t && typeof t.name === "string") byName.set(t.name, t);
+          }
+          const pulseTable = byName.get("pulses");
+          const outcomesTable = byName.get("outcomes");
+          const briefsTable = byName.get("briefs");
+          const crmTable = byName.get("crm_leads");
+          if (!pulseTable && !outcomesTable && !briefsTable && !crmTable) {
+            return null;
+          }
+          let pulse = null;
+          let outcomes = null;
+          let brief = null;
+          const crmRows = [];
+          if (pulseTable) {
+            const rows = await pageTableRows(db, pulseTable);
+            if (rows.length > 0) pulse = mapTypedPulseRow(rows[rows.length - 1]);
+          }
+          if (outcomesTable) {
+            const rows = await pageTableRows(db, outcomesTable);
+            if (rows.length > 0)
+              outcomes = mapTypedOutcomesRow(rows[rows.length - 1]);
+          }
+          if (briefsTable) {
+            const rows = await pageTableRows(db, briefsTable);
+            if (rows.length > 0) brief = mapTypedBriefRow(rows[rows.length - 1]);
+          }
+          if (crmTable) {
+            const rows = await pageTableRows(db, crmTable);
+            for (const row of rows) {
+              const mapped = mapTypedCrmRow(row);
+              if (mapped) crmRows.push(mapped);
+            }
+          }
+          return { pulse, outcomes, brief, crmRows };
         }
 
         async function readDatabaseRows(db) {
@@ -2512,6 +3292,9 @@
             latestMarketingRec,
             pendingMarketingRec,
             crmRec,
+            crmLeadRows,
+            seoLatestRec,
+            seoHistoryRows,
           ] = await Promise.all([
             readArtifactRecord("pulse/latest"),
             readArtifactRecord("outcomes/latest"),
@@ -2522,6 +3305,9 @@
             readArtifactRecord("marketing/latest"),
             readArtifactRecord("marketing/pending"),
             readArtifactRecord("crm/latest"),
+            readArtifactList("crm/leads/", 200),
+            readArtifactRecord("seo/latest"),
+            readArtifactList("seo/history/", 30),
           ]);
           if (pulseRec && pulseRec.data) state.pulse = pulseRec.data;
           if (outcomesRec && outcomesRec.data) state.outcomes = outcomesRec.data;
@@ -2539,9 +3325,28 @@
             pendingMarketingRec,
           );
           if (pickedMarketing) state.marketing = pickedMarketing;
+          const mergedCrmById = new Map();
+          if (Array.isArray(crmLeadRows)) {
+            for (const row of crmLeadRows) {
+              if (!row || typeof row !== "object") continue;
+              const lid = String(row.leadId || row.lead_id || "").trim();
+              if (lid) mergedCrmById.set(lid, row);
+            }
+          }
           if (crmRec && crmRec.data) {
-            const rows = normalizeCrmDoc(crmRec.data);
-            if (rows.length > 0) state.crmRows = rows;
+            for (const row of normalizeCrmDoc(crmRec.data)) {
+              const lid = String(row.leadId || row.lead_id || "").trim();
+              if (lid && !mergedCrmById.has(lid)) mergedCrmById.set(lid, row);
+            }
+          }
+          if (mergedCrmById.size > 0) {
+            state.crmRows = Array.from(mergedCrmById.values());
+          }
+          if (seoLatestRec && seoLatestRec.data) {
+            state.seoLatest = seoLatestRec.data;
+          }
+          if (Array.isArray(seoHistoryRows) && seoHistoryRows.length > 0) {
+            state.seoHistory = seoHistoryRows;
           }
           return Boolean(
             pulseRec ||
@@ -2550,7 +3355,10 @@
               aeoRec ||
               editorialRec ||
               pickedMarketing ||
-              crmRec,
+              crmRec ||
+              (Array.isArray(crmLeadRows) && crmLeadRows.length > 0) ||
+              seoLatestRec ||
+              (Array.isArray(seoHistoryRows) && seoHistoryRows.length > 0),
           );
         }
 
@@ -2603,8 +3411,9 @@
           if (db) {
             state.selectedDbId = db.id;
             const prevBrief = state.brief;
-            const rows = await readDatabaseRows(db);
-            const parsed = parseD1Rows(rows);
+            const typedParsed = await readTypedGrowthSnapshot(db);
+            const parsed =
+              typedParsed ?? parseD1Rows(await readDatabaseRows(db));
             if (clearOnMissingDb || parsed.pulse) state.pulse = parsed.pulse;
             if (clearOnMissingDb || parsed.outcomes) {
               state.outcomes = parsed.outcomes;
@@ -2615,7 +3424,28 @@
               state.brief = null;
             }
             if (clearOnMissingDb || parsed.crmRows.length > 0) {
-              state.crmRows = parsed.crmRows;
+              const byId = new Map();
+              for (const existingRow of state.crmRows) {
+                const lid = String(existingRow?.leadId || "").trim();
+                if (lid) byId.set(lid, existingRow);
+              }
+              for (const d1Row of parsed.crmRows) {
+                const lid = String(d1Row?.leadId || "").trim();
+                if (!lid) continue;
+                const prev = byId.get(lid);
+                if (!prev) {
+                  byId.set(lid, d1Row);
+                } else {
+                  const merged = { ...prev };
+                  for (const [k, v] of Object.entries(d1Row)) {
+                    if (v !== "" && v !== undefined) merged[k] = v;
+                  }
+                  byId.set(lid, merged);
+                }
+              }
+              state.crmRows = clearOnMissingDb
+                ? parsed.crmRows
+                : Array.from(byId.values());
             }
             state.d1SyncCount += 1;
             state.dataSource = "d1";
@@ -2650,7 +3480,14 @@
             if (usedD1) {
               state.syncStatus = "live";
               state.dataSource = "d1";
-            } else if (hasArtifactData || state.pulse || state.aeo || state.brief) {
+            } else if (
+              hasArtifactData ||
+              state.pulse ||
+              state.aeo ||
+              state.brief ||
+              state.seoLatest ||
+              state.seoHistory.length > 0
+            ) {
               state.syncStatus = "cached";
               state.dataSource = "artifact_db";
             } else {
@@ -2739,6 +3576,10 @@
           if (cached.editorial) state.editorial = cached.editorial;
           if (cached.marketing) state.marketing = cached.marketing;
           if (cached.aeo) state.aeo = cached.aeo;
+          if (cached.seoLatest) state.seoLatest = cached.seoLatest;
+          if (Array.isArray(cached.seoHistory)) {
+            state.seoHistory = cached.seoHistory;
+          }
           if (cached.lastSyncedAt) state.lastSyncedAt = cached.lastSyncedAt;
           if (
             state.pulse ||
@@ -2747,6 +3588,8 @@
             state.aeo ||
             state.editorial ||
             state.marketing ||
+            state.seoLatest ||
+            state.seoHistory.length > 0 ||
             state.crmRows.length > 0
           ) {
             state.syncStatus = "cached";
@@ -2762,7 +3605,7 @@
             const btn = tabs[idx];
             btn.addEventListener("click", (ev) => {
               const id = ev.currentTarget.getAttribute("data-tab");
-              if (id) selectTab(id);
+              if (id) selectTab(id, true);
             });
             btn.addEventListener("keydown", (ev) => {
               const key = ev && ev.key;
@@ -2776,7 +3619,7 @@
                 if (typeof ev.preventDefault === "function") ev.preventDefault();
                 const nextBtn = tabs[nextIdx];
                 const nextId = nextBtn && nextBtn.getAttribute("data-tab");
-                if (nextId) selectTab(nextId);
+                if (nextId) selectTab(nextId, true);
                 if (nextBtn && typeof nextBtn.focus === "function") {
                   nextBtn.focus();
                 }
@@ -2830,6 +3673,7 @@
         };
 
         wireUi();
+        selectTab(resolveInitialTab(), false);
         hydrateFromLocalCache();
         renderAll();
         void syncNow({ includeD1: false });
