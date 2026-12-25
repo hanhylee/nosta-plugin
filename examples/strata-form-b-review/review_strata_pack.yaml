@@ -1,0 +1,39 @@
+name: review_strata_pack
+version: 1
+workspace: default
+description: Extract Form B, Depreciation Report, and strata minutes risks into an interactive checklist artifact and require human Inbox approval before finalizing a buyer summary.
+evidence:
+  required: true
+  artifacts:
+    - strata-checklist.md
+  checks:
+    - extract_risks
+steps:
+  - id: extract_risks
+    kind: agent
+    prompt: >-
+      Inspect the uploaded Form B, Depreciation Report, and council/AGM minutes.
+      Record CRF balance, water and building envelope deductibles, upcoming special
+      levies, pet/rental/age bylaws, and any missing months of minutes. Publish or
+      update an interactive nosta.dashboard/v1 Living Artifact summarizing every
+      finding with page citations and missing-document flags.
+    outputs:
+      - strata-checklist.md
+  - id: approve_checklist
+    kind: wait
+    signal: strata_checklist_approved
+    hours: 72
+    what: Approve strata risk checklist before drafting buyer follow-up
+    action: >-
+      Review the interactive strata risk checklist Living Artifact and verify all
+      deductibles, levies, and missing-document callouts. Click Approve to proceed
+      to the buyer summary draft.
+  - id: draft_buyer_summary
+    kind: agent
+    prompt: >-
+      Using only the approved findings from strata-checklist.md, draft a concise,
+      plain-English buyer summary email highlighting confirmed risks, open
+      questions for the listing agent, and missing documents to request before
+      subject removal. Do not send automatically.
+    outputs:
+      - buyer-summary-draft.md

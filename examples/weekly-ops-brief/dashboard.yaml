@@ -1,0 +1,78 @@
+schema: nosta.dashboard/v1
+meta:
+  title: Weekly Operations Brief (Sample)
+  subtitle: Fictional sample team — Week of Dec 21
+  archetype: cockpit
+  density: balanced
+  theme:
+    brand_color: "#2255cc"
+    radius: 8
+sources:
+  workstreams:
+    kind: inline
+    data:
+      - id: onboarding
+        area: Customer Onboarding
+        owner: Maya
+        status: On Track
+        update: "3 new accounts activated; zero setup blockers"
+      - id: billing
+        area: Invoice Reconciliation
+        owner: Sam
+        status: At Risk
+        update: "2 vendor statements awaiting manual sign-off"
+      - id: support
+        area: Support Queue
+        owner: Priya
+        status: On Track
+        update: "Median first response time held at 1.8 hours"
+views:
+  - id: brief
+    label: Weekly Brief
+    sections:
+      - layout: metric_strip
+        widgets:
+          - type: metric_tile
+            title: Active Workstreams
+            value: 3
+            format: integer
+            tone: neutral
+            note: "2 on track, 1 at risk"
+          - type: metric_tile
+            title: Decisions Pending
+            value: 2
+            format: integer
+            tone: warn
+            note: "Owner review needed"
+          - type: metric_tile
+            title: Median Support SLA
+            value: 1.8
+            format: decimal
+            decimals: 1
+            tone: good
+            note: "Hours to first reply"
+      - layout: full
+        widgets:
+          - type: data_table
+            title: Workstream Status
+            data: "{{ sources.workstreams }}"
+            columns:
+              - key: area
+                label: Workstream
+              - key: owner
+                label: Owner
+              - key: status
+                label: Status
+              - key: update
+                label: Weekly Update
+      - layout: full
+        widgets:
+          - type: steps
+            title: Decisions & Next Actions
+            items:
+              - title: Sign off on 2 pending vendor invoices
+                status: active
+                meta: Sam · Due Thu
+              - title: Approve weekly recap in Nosta Inbox before sending
+                status: pending
+                meta: Human gate
