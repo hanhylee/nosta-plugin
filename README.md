@@ -61,6 +61,13 @@ Verify either connection by asking for an artifact link, a workflow’s current 
 
 See [Install & Connect](https://docs.nosta.dev/getting-started/install/), [Troubleshooting](https://docs.nosta.dev/reference/faq/) and [Privacy](https://nosta.dev/privacy). Marketplace installation is independent of vendor directory approval.
 
+## Free BYO-AI Starter Templates (MIT)
+Copy-pasteable prompts, interactive Living Artifacts (`dashboard.yaml`), and local agent workflows (`*.yaml`) built for **Nosta Free (`$0/mo`, no credit card)** — see [`examples/README.md`](https://github.com/hanhylee/nosta-plugin/blob/main/examples/README.md) ([MIT License](https://github.com/hanhylee/nosta-plugin/blob/main/examples/LICENSE)):
+
+- [BC Strata & Form B Document Review](https://github.com/hanhylee/nosta-plugin/blob/main/examples/strata-form-b-review/README.md) — Form B / AGM minutes / Depreciation Report checklist with Inbox sign-off
+- [Interactive Buyer & Listing Dossier](https://github.com/hanhylee/nosta-plugin/blob/main/examples/listing-dossier-portal/README.md) — shortlist comparison & showing checklist Living Artifact
+- [Weekly Team Operations Brief](https://github.com/hanhylee/nosta-plugin/blob/main/examples/weekly-ops-brief/README.md) — industry-neutral weekly ops brief with human Inbox approval
+
 ## Guides & Answers
 - [Nosta for Real Estate](https://nosta.dev/real-estate), [Answers](https://nosta.dev/answers), [Compare](https://nosta.dev/compare), and [Nosta Blog](https://nosta.dev/blog)
 - [AI workflow for BC strata documents, Form B packages, and depreciation reports](https://nosta.dev/answers/ai-workflow-for-bc-strata-form-b-depreciation-reports)

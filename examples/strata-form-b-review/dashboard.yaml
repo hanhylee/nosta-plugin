@@ -1,0 +1,85 @@
+schema: nosta.dashboard/v1
+meta:
+  title: BC Strata & Form B Risk Checklist (Sample)
+  subtitle: Fictional sample pack — Strata Plan BCS0000 (1998 wood-frame, 84 units)
+  archetype: triage
+  density: balanced
+  theme:
+    brand_color: "#2255cc"
+    radius: 8
+sources:
+  findings:
+    kind: inline
+    data:
+      - id: crf_ratio
+        category: Contingency Reserve
+        finding: "$412,000 balance vs. $1.15M 5-year envelope forecast"
+        severity: High
+        citation: "Depreciation Report p. 18"
+      - id: water_deductible
+        category: Insurance
+        finding: "$250,000 water damage deductible (requires owner policy endorsement)"
+        severity: High
+        citation: "Insurance Cert p. 2"
+      - id: missing_minutes
+        category: Missing Docs
+        finding: "3 months of council minutes missing (Aug–Oct)"
+        severity: Medium
+        citation: "Document Index"
+      - id: bylaws_pets
+        category: Bylaws
+        finding: "2 pets permitted (dogs up to 45 lbs); short-term rentals prohibited"
+        severity: Low
+        citation: "Form B Schedule C"
+views:
+  - id: overview
+    label: Risk Checklist
+    sections:
+      - layout: metric_strip
+        widgets:
+          - type: metric_tile
+            title: CRF Balance (CAD)
+            value: 412000
+            format: integer
+            tone: warn
+            note: "5-yr need CA$1.15M"
+          - type: metric_tile
+            title: Water Deductible (CAD)
+            value: 250000
+            format: integer
+            tone: bad
+            note: "Confirm buyer rider"
+          - type: metric_tile
+            title: Missing Minutes
+            value: 3
+            format: integer
+            tone: warn
+            note: "Request pre-subjects"
+      - layout: full
+        widgets:
+          - type: data_table
+            title: Extracted Strata Findings & Citations
+            data: "{{ sources.findings }}"
+            columns:
+              - key: category
+                label: Area
+              - key: finding
+                label: Finding
+              - key: severity
+                label: Risk
+              - key: citation
+                label: Source
+      - layout: full
+        widgets:
+          - type: steps
+            title: Subject-Removal Verification Steps
+            items:
+              - title: Request missing Aug–Oct council minutes from listing agent
+                status: active
+                meta: Required
+              - title: Confirm buyer insurance covers $250,000 water deductible
+                status: pending
+                meta: High risk
+              - title: Approve buyer summary in Nosta Inbox before sending
+                status: pending
+                meta: Human gate

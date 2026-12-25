@@ -1,0 +1,89 @@
+schema: nosta.dashboard/v1
+meta:
+  title: Buyer Shortlist & Showing Dossier (Sample)
+  subtitle: Fictional sample shortlist — 3 two-bedroom homes under $900K
+  archetype: explorer
+  density: balanced
+  theme:
+    brand_color: "#2255cc"
+    radius: 8
+sources:
+  listings:
+    kind: inline
+    data:
+      - id: unit_402
+        property: "402-1450 Oakridge Ave"
+        ask: 849000
+        strata_fee: 515
+        fit: Strong
+        note: "Concrete tower, 2018, 2 pets ok"
+      - id: unit_210
+        property: "210-8820 Cambie Gardens"
+        ask: 879000
+        strata_fee: 590
+        fit: Strong
+        note: "Corner layout, SkyTrain 6 min walk"
+      - id: unit_115
+        property: "115-3905 Main St"
+        ask: 815000
+        strata_fee: 485
+        fit: Watch
+        note: "1996 wood-frame; review Form B & roof"
+views:
+  - id: shortlist
+    label: Shortlist
+    sections:
+      - layout: metric_strip
+        widgets:
+          - type: metric_tile
+            title: Shortlisted Homes
+            value: 3
+            format: integer
+            tone: neutral
+            note: "Weekend tour ready"
+          - type: metric_tile
+            title: Median Ask (CAD)
+            value: 849000
+            format: integer
+            tone: good
+            note: "Within CA$900K cap"
+          - type: metric_tile
+            title: Avg Strata Fee (CAD)
+            value: 530
+            format: integer
+            tone: neutral
+            note: "Monthly estimate"
+      - layout: full
+        widgets:
+          - type: data_table
+            title: Property Comparison
+            data: "{{ sources.listings }}"
+            columns:
+              - key: property
+                label: Listing
+              - key: ask
+                label: Ask (CAD)
+                format: integer
+                align: right
+              - key: strata_fee
+                label: Strata / mo (CAD)
+                format: integer
+                align: right
+              - key: fit
+                label: Fit
+              - key: note
+                label: Key Note
+      - layout: full
+        widgets:
+          - type: steps
+            title: Showing & Follow-Up Plan
+            items:
+              - title: Confirm Saturday 11:00 AM–1:30 PM showing slots
+                status: done
+                meta: Confirmed
+              - title: Request Form B & 24 months of minutes for 3905 Main St
+                status: active
+                meta: Due Fri
+              - title: Approve client summary in Nosta Inbox before sending
+                status: pending
+                meta: Human gate

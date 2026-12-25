@@ -1,0 +1,35 @@
+name: compile_weekly_brief
+version: 1
+workspace: default
+description: Turn raw weekly team updates into a structured operations brief Living Artifact with human Inbox sign-off before drafting stakeholder recaps.
+evidence:
+  required: true
+  artifacts:
+    - weekly-brief.md
+  checks:
+    - compile_brief
+steps:
+  - id: compile_brief
+    kind: agent
+    prompt: >-
+      Group the raw weekly notes into completed milestones, open blockers with
+      explicit owners, and top priorities for next week. Save weekly-brief.md and
+      publish or update an interactive nosta.dashboard/v1 Living Artifact. Never
+      invent metrics that were not provided in the source notes.
+    outputs:
+      - weekly-brief.md
+  - id: approve_brief
+    kind: wait
+    signal: weekly_brief_approved
+    hours: 48
+    what: Approve weekly operations brief before drafting stakeholder recap
+    action: >-
+      Review the Weekly Operations Brief Living Artifact for accuracy and tone.
+      Click Approve to generate the stakeholder summary message.
+  - id: draft_recap
+    kind: agent
+    prompt: >-
+      Convert the approved weekly-brief.md into a 150-word stakeholder update
+      covering highlights, risks, and decisions needed. Do not send automatically.
+    outputs:
+      - stakeholder-recap.md

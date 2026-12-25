@@ -1,0 +1,38 @@
+name: prepare_buyer_dossier
+version: 1
+workspace: default
+description: Assemble shortlisted property comparisons and showing notes into an interactive buyer dossier artifact and pause for Inbox approval before preparing client outreach.
+evidence:
+  required: true
+  artifacts:
+    - buyer-dossier.md
+  checks:
+    - assemble_dossier
+steps:
+  - id: assemble_dossier
+    kind: agent
+    prompt: >-
+      Organize the shortlisted properties, asking prices, monthly strata/HOA fees,
+      property tax estimates, neighborhood trade-offs, and showing questions into
+      a structured buyer-dossier.md summary and update an interactive
+      nosta.dashboard/v1 Living Artifact. Flag any missing fee or tax figures
+      explicitly instead of estimating silently.
+    outputs:
+      - buyer-dossier.md
+  - id: approve_dossier
+    kind: wait
+    signal: buyer_dossier_approved
+    hours: 72
+    what: Approve buyer shortlist dossier before drafting client message
+    action: >-
+      Inspect the interactive Buyer Dossier Living Artifact to verify pricing,
+      strata fees, and showing notes. Click Approve to generate the client
+      follow-up message.
+  - id: draft_client_note
+    kind: agent
+    prompt: >-
+      Draft a short, plain-English message summarizing the approved shortlist
+      highlights and proposed showing order from buyer-dossier.md. Do not send
+      automatically.
+    outputs:
+      - client-note-draft.md
