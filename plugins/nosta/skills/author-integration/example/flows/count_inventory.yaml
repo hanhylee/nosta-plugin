@@ -1,0 +1,13 @@
+name: count_inventory
+version: 1
+workspace: local
+description: Count a synthetic inventory snapshot in this project without contacting a provider.
+evidence:
+  required: true
+  checks: [count]
+steps:
+  - id: count
+    kind: command
+    where: local
+    minutes: 1
+    run: node .nosta/extensions/inventory-demo/tools/count-inventory.ts < .nosta/extensions/inventory-demo/fixtures/inventory.json

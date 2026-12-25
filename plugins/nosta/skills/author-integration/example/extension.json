@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "extensionVersion": "0.1.0",
+  "name": "inventory-demo",
+  "description": "Count open and closed inventory items from a complete, normalized snapshot."
+}

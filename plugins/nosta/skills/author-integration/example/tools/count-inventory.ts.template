@@ -1,0 +1,58 @@
+const maxBytes = 8192;
+const maxItems = 100;
+const deadline = new Error(
+  "Input timed out after 5 seconds. Send one complete list and close stdin.",
+);
+
+async function countInventory() {
+  const chunks = [];
+  let bytes = 0;
+  for await (const chunk of process.stdin) {
+    bytes += chunk.length;
+    if (bytes > maxBytes)
+      return `Input exceeds ${maxBytes} bytes. Request a smaller snapshot.`;
+    chunks.push(chunk);
+  }
+
+  let items;
+  try {
+    const decoder = new TextDecoder("utf-8", { fatal: true });
+    items = JSON.parse(decoder.decode(Buffer.concat(chunks)));
+  } catch {
+    return "Invalid input. Send one UTF-8 JSON array.";
+  }
+  if (!Array.isArray(items)) return "Expected a JSON array of inventory items.";
+  if (items.length > maxItems)
+    return `Input exceeds ${maxItems} items. Narrow the request.`;
+
+  let open = 0;
+  for (const item of items) {
+    if (
+      !item ||
+      Object.keys(item).length !== 1 ||
+      (item.status !== "open" && item.status !== "closed")
+    ) {
+      return 'Each item must contain only a status of "open" or "closed".';
+    }
+    if (item.status === "open") open++;
+  }
+  return { total: items.length, open, closed: items.length - open };
+}
+
+async function main() {
+  const timer = setTimeout(() => process.stdin.destroy(deadline), 5000);
+  const result = await countInventory().catch((error) =>
+    error === deadline
+      ? deadline.message
+      : "Could not read stdin. Check the input stream.",
+  );
+  clearTimeout(timer);
+  if (typeof result === "string") {
+    console.error(result);
+    process.exitCode = 1;
+  } else {
+    console.log(JSON.stringify(result));
+  }
+}
+
+void main();
