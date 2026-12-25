@@ -23,7 +23,7 @@ description: Audit repos, design approved native harness/git hooks across 5 cate
 - **Fast & local:** `PreToolUse` `< ~100ms`, zero network, no backtracking regexes, safe JSON (`jq`, `python3`, `node`, `bun`).
 - **Actionable:** print reason + next command/fix on `deny`/`ask`.
 - **Failure mode:** fail closed on malformed input (security); fail open on unrelated tools (exact tool/event).
-- **Portable:** version scripts in `.nosta/hooks/` (repo), `~/.nosta/hooks/` (personal), or pack; merge configs without clobbering.
+- **Portable:** version scripts in `.nosta/hooks/` (repo), `~/.nosta/hooks/` (personal), or an extension; merge configs without clobbering.
 - **No unasked style:** ask before subjective rules (comments, line caps, framework bans).
 
 ## Workflow

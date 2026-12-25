@@ -1,0 +1,27 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.hanhylee/nosta",
+  "title": "Nosta",
+  "description": "Repeatable AI workflows, human approval gates, and interactive Living Artifacts via Remote MCP.",
+  "version": "0.7.30",
+  "websiteUrl": "https://nosta.dev",
+  "repository": {
+    "url": "https://github.com/hanhylee/nosta-plugin",
+    "source": "github"
+  },
+  "icons": [
+    {
+      "src": "https://nosta.dev/apple-touch-icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "180x180"
+      ]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://app.nosta.dev/mcp"
+    }
+  ]
+}

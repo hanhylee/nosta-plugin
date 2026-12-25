@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "name": "nosta",
   "displayName": "Nosta",
-  "version": "0.7.17",
+  "version": "0.7.30",
   "description": "Nosta Remote MCP integration, workflow skills, and opt-in user-approved guardrails.",
   "compat": {
     "manifestDir": ".muse-plugin"
@@ -10,8 +10,18 @@
   "capabilities": {
     "skills": [
       {
+        "id": "author-extension",
+        "path": "skills/author-extension/SKILL.md",
+        "enabledDefault": true
+      },
+      {
         "id": "author-flow",
         "path": "skills/author-flow/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "author-integration",
+        "path": "skills/author-integration/SKILL.md",
         "enabledDefault": true
       },
       {
