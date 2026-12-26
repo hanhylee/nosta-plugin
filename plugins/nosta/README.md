@@ -2,7 +2,7 @@
 
 Nosta Remote MCP for Claude (Desktop/web), ChatGPT (web), Codex, Gemini CLI, Claude Code, Cursor, Antigravity, OpenCode, and Muse. Claude Code and Muse also include workflow skills.
 
-Repeatable AI workflows (Flows), human Inbox approval gates, and interactive Living Artifacts — zero terminal required for Claude or ChatGPT teams, and full CLI/plugin parity for engineering teams.
+Repeatable AI workflows (Flows), Direct-Mint Agent Proxy Keys, human Inbox approval gates, and interactive Living Artifacts — zero terminal required for Claude or ChatGPT teams, and full CLI/plugin parity for engineering teams.
 
 Start on **Free (`$0/mo`, Bring Your Own AI, no credit card)** — 1 personal workspace, Remote MCP connector, up to 5 private Living Artifacts (50 MiB), and 10 local Flow runs/day with Inbox approvals — or upgrade to **Pro (`$99/mo per team`)** for isolated cloud sandboxes, Managed D1, and live read-only client portals.
 
@@ -77,6 +77,8 @@ Copy-pasteable prompts, interactive Living Artifacts (`dashboard.yaml`), and loc
 
 ## Surfaces & Links
 - **Remote MCP (`https://app.nosta.dev/mcp`)**: Streamable HTTP + OAuth · Official MCP Registry `io.github.hanhylee/nosta` · catalog toolkits, `wait_for_flow`, `validate_flow_yaml`.
-- **Local CLI (`nosta`)**: `init`, `extensions`, `flow`, `artifact`, `proof`, `run`, `time`, `secret`, `doctor`, `sync`, `signal`.
+- **Direct-Mint Agent Proxy Keys**: Scoped, short-lived API credentials without exposing raw upstream provider keys — see [Security & Data Handling](https://nosta.dev/security).
+- **UI Registry**: Interactive Hand-Inked Studio primitives, design tokens, and Living Artifact widgets — see [ui.nosta.dev](https://ui.nosta.dev/).
+- **Local CLI (`nosta`)**: `init`, `extensions`, `flow`, `artifact`, `proof`, `run`, `time`, `secret`, `lease`, `exec`, `doctor`, `sync`, `signal`.
 - **Hooks**: zero native hooks; author explicitly via `create-hooks`.
-- Console: https://app.nosta.dev · Docs: https://docs.nosta.dev · Real Estate: https://nosta.dev/real-estate · Answers: https://nosta.dev/answers · Compare: https://nosta.dev/compare · Blog: https://nosta.dev/blog · Site: https://nosta.dev
+- Console: https://app.nosta.dev · Docs: https://docs.nosta.dev · UI Registry: https://ui.nosta.dev/ · Real Estate: https://nosta.dev/real-estate · Answers: https://nosta.dev/answers · Compare: https://nosta.dev/compare · Blog: https://nosta.dev/blog · Site: https://nosta.dev

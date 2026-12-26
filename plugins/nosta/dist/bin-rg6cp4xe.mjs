@@ -1,2 +1,0 @@
-import{gg,Kt,Cn}from"./bin-w9kbt57x.mjs";import{Yu,Ph,Ku,Xu}from"./bin-hp1h8143.mjs";var c=Cn(()=>Yu({defs:Xu("mcp"),includeCallTool:!0})),wu=Cn(()=>Xu("cli"));var u0=(l)=>{let o=Ku(l);return o?.surfaces.cli?o:null};async function r(l){let o=Ph(l);if(!o.success)throw o.error;return l.backend.request(o.path,o.init)}async function v0(l){let o=u0(l.command);if(!o)return null;return Kt(o.toolkit,gg(l.allowedToolkits)),r({def:o,args:l.args,backend:l.backend,surface:"cli"})}
-export{wu,u0,v0};

@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.hanhylee/nosta",
   "title": "Nosta",
-  "description": "Repeatable AI workflows, human approval gates, and interactive Living Artifacts via Remote MCP.",
-  "version": "0.7.30",
+  "description": "Remote MCP: repeatable AI workflows, scoped agent proxy keys, approval gates & Living Artifacts.",
+  "version": "0.7.31",
   "websiteUrl": "https://nosta.dev",
   "repository": {
     "url": "https://github.com/hanhylee/nosta-plugin",

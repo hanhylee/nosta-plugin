@@ -1,6 +1,6 @@
 {
   "name": "nosta",
-  "version": "0.7.30",
+  "version": "0.7.31",
   "description": "Manage Living Artifacts, workflows and inbox decisions through Nosta Remote MCP.",
   "mcpServers": {
     "nosta": {

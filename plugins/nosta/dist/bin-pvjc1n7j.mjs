@@ -1,0 +1,2 @@
+import{k0,tr,Un}from"./bin-fce55pdb.mjs";import{Rd,Rh,Id,Ld}from"./bin-8cd662va.mjs";var c=Un(()=>Rd({defs:Ld("mcp"),includeCallTool:!0})),nd=Un(()=>Ld("cli"));var yy=(l)=>{let o=Id(l);return o?.surfaces.cli?o:null};async function r(l){let o=Rh(l);if(!o.success)throw o.error;return l.backend.request(o.path,o.init)}async function Ay(l){let o=yy(l.command);if(!o)return null;return tr(o.toolkit,k0(l.allowedToolkits)),r({def:o,args:l.args,backend:l.backend,surface:"cli"})}
+export{nd,yy,Ay};
