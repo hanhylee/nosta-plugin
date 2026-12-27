@@ -1,5 +1,7 @@
 # Nosta Plugin
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-hanhylee-nosta-plugin-a06f8e3c/badge.svg)](https://www.tensorblock.co/mcp/servers/github-hanhylee-nosta-plugin-a06f8e3c)
+
 Nosta Remote MCP for Claude (Desktop/web), ChatGPT (web), Codex, Gemini CLI, Claude Code, Cursor, Antigravity, OpenCode, and Muse. Claude Code and Muse also include workflow skills.
 
 Repeatable AI workflows (Flows), Direct-Mint Agent Proxy Keys, human Inbox approval gates, and interactive Living Artifacts — zero terminal required for Claude or ChatGPT teams, and full CLI/plugin parity for engineering teams.
